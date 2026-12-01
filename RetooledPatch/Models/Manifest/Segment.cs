@@ -4,20 +4,25 @@ namespace KSP.Retooled.Patch.Models.Manifest;
 
 public enum SegmentKind
 {
+    /// <summary>
+    /// A sequence of bytes that is copied verbatim from the source file.
+    /// </summary>
     [JsonStringEnumMemberName("Copy")]
     COPY,
+
+    /// <summary>
+    /// A bsdiff patch stream.
+    /// </summary>
     [JsonStringEnumMemberName("BsDiff")]
     BS_DIFF,
+
+    /// <summary>
+    /// Literal data stored in the patch that is then copied to the output.
+    /// </summary>
     [JsonStringEnumMemberName("Literal")]
     LITERAL
 }
 
-/// <summary>
-/// One run of output bytes. <c>Copy</c> reads <see cref="Length"/> bytes of source <see cref="File"/> at
-/// <see cref="Offset"/>. <c>BsDiff</c> reads a <see cref="Blob"/>-byte raw bsdiff patch from the section and applies
-/// it to the concatenated <see cref="Refs"/>, producing <see cref="Length"/> bytes. <c>Literal</c> reads
-/// <see cref="Length"/> bytes from the section.
-/// </summary>
 public sealed class Segment
 {
     public SegmentKind Kind { get; set; }

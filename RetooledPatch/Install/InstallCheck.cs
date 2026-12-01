@@ -13,6 +13,12 @@ public sealed class InstallCheck
     internal Dictionary<string, string?> hashes = [];
 
     /// <summary>
+    /// For each source path that refers to a bundle entry, the file that the
+    /// entry was extracted to while it was hashed.
+    /// </summary>
+    internal Dictionary<string, string> extracted = [];
+
+    /// <summary>
     /// The source whose files the chosen recipes read, or null for a mix of sources.
     /// </summary>
     public string? Variant { get; init; }

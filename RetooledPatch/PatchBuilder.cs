@@ -11,6 +11,7 @@ using KSP.Retooled.Patch.IO;
 using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Models.Manifest;
 using KSP.Retooled.Patch.Patcher;
+using KSP.Retooled.Patch.UnityFS;
 using KSP.Retooled.Patch.Utils;
 using Microsoft.Win32.SafeHandles;
 using ZstdSharp;
@@ -98,15 +99,15 @@ public static partial class PatchBuilder
 
     public static BuildResult Build(BuildOptions o)
     {
-        if (o.Sources.Count is 0) throw new PatchException("no sources");
+        if (o.Sources.Count == 0)
+            throw new PatchException("no sources");
 
         TextWriter log = o.Log;
-        string targetPath = Path.GetFullPath(o.Target), outPath = Path.GetFullPath(o.Output);
+        string targetPath = Path.GetFullPath(o.Target);
+        string outPath = Path.GetFullPath(o.Output);
         List<string> copied = [..o.CopiedPaths.Select(p => p.Replace('\\', '/').TrimEnd('/'))];
         if (copied.FirstOrDefault(p => p.IndexOfAny(['*', '?']) >= 0) is { } pattern)
-        {
             throw new PatchException($"{pattern} is a pattern: an apply copies exact paths");
-        }
 
         string[] excludes = [..DefaultExcludes, ..o.Excludes, ..copied, ..copied.Select(p => p + "/*")];
         string[] targetExcludes = [..excludes, ..o.TargetExcludes];
@@ -115,15 +116,52 @@ public static partial class PatchBuilder
         List<string> emptyDirectories = [];
         List<FileEntry> targetFiles = Walk(targetPath, targetExcludes, emptyDirectories);
         Platform platform = o.Platform ?? DetectPlatform(targetPath);
-        List<SourceInstall> sources = LoadSources(o.Sources, excludes);
+
+        using ScratchDirectory spool = ScratchDirectory.Create(outPath + ".spool");
+        BundleCache bundles = new(Path.Combine(spool.Path, "bundles"), log);
+        List<SourceInstall> sources = LoadSources(o.Sources, excludes, bundles);
         foreach (SourceInstall source in sources)
         {
             CheckLayout(source, targetFiles, targetPath);
         }
 
-        log.WriteLine($"target {targetFiles.Count} files ({platform}); sources {string.Join(", ", sources.Select(s => $"{s.Id} ({s.Files.Count} files)"))}");
+        // An apply finds a bundle entry by looking for a file at one of its
+        // parent paths, so a stock entry and a file in the build can't share
+        // a path.
+        HashSet<string> entryPaths = new(
+            sources.SelectMany(s => s.Files)
+                   .Where(f => f.inBundle)
+                   .Select(f => f.relative),
+            StringComparer.OrdinalIgnoreCase);
 
-        Parallel.ForEach(sources.SelectMany(s => s.Files).Concat(targetFiles),
+        if (targetFiles.FirstOrDefault(t => entryPaths.Contains(t.relative)) is { } clash)
+        {
+            throw new PatchException(
+                $"{clash.relative} is a file in the build but a bundle entry in a source");
+        }
+
+        // Each rebuilt bundle is planned as its entries, so that the entries
+        // are diffed against the uncompressed stock entries.
+        Dictionary<FileEntry, BundleLayout> rebuilt =
+            RebuiltBundles(targetFiles, sources, bundles);
+        List<FileEntry> planned =
+        [
+            ..targetFiles.Where(t => !rebuilt.ContainsKey(t)),
+            ..rebuilt.Keys.SelectMany(b => BundleEntries([b], bundles))
+        ];
+
+        int entryCount = planned.Count(t => t.inBundle);
+        IEnumerable<string> sourceCounts = sources.Select(s =>
+        {
+            int inBundles = s.Files.Count(f => f.inBundle);
+            return $"{s.Id} ({s.Files.Count - inBundles} files, {inBundles} in bundles)";
+        });
+
+        log.WriteLine($"target {targetFiles.Count} files ({rebuilt.Count} compressed bundles "
+                    + $"rebuilt from {entryCount} entries, {platform}); "
+                    + $"sources {string.Join(", ", sourceCounts)}");
+
+        Parallel.ForEach(sources.SelectMany(s => s.Files).Concat(planned),
                          new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
                          f => _ = f.Hash);
 
@@ -146,16 +184,13 @@ public static partial class PatchBuilder
             manifest.Variants.Add(new Variant { Id = source.Id, Files = [..source.Files.Select(SourceIndex).Order()] });
         }
 
-        List<FileEntry> ordered = [..targetFiles.OrderBy(t => t.component).ThenBy(t => t.relative, StringComparer.OrdinalIgnoreCase)];
+        List<FileEntry> ordered =
+        [
+            ..planned.OrderBy(t => t.component)
+                     .ThenBy(t => t.relative, StringComparer.OrdinalIgnoreCase)
+        ];
         Dictionary<FileEntry, List<PlannedRecipe>> recipes = ordered.ToDictionary(t => t, _ => new List<PlannedRecipe>());
 
-        string spool = outPath + ".spool";
-        if (Directory.Exists(spool))
-        {
-            Directory.Delete(spool, true);
-        }
-
-        Directory.CreateDirectory(spool);
         StringBuilder report = new();
         for (int v = 0; v < sources.Count; v++)
         {
@@ -165,7 +200,8 @@ public static partial class PatchBuilder
             log.WriteLine($"{source.Id}: {ordered.Count - pending.Count} outputs reuse earlier recipes, {pending.Count} to plan");
             if (pending.Count is 0) continue;
 
-            List<PlannedOutput> plans = PlanSource(source.Files, pending, spool, o.Jobs, log, clock);
+            List<PlannedOutput> plans =
+                PlanSource(source.Files, pending, spool.Path, o.Jobs, log, clock);
             foreach (PlannedOutput plan in plans)
             {
                 string section = Components[plan.target.component].Name + (v is 0 ? string.Empty : "@" + source.Id);
@@ -175,14 +211,34 @@ public static partial class PatchBuilder
             Report(report, source.Id, plans);
         }
 
-        foreach (FileEntry target in ordered)
+        IEnumerable<OutputFile> outputs = ordered.Select(target => new OutputFile
         {
-            manifest.Outputs.Add(new OutputFile
-            {
-                Path = target.relative, Size = target.size, Sha256 = target.Hash, Component = target.component,
-                Executable = IsExecutable(target), Recipes = [..recipes[target].Select(r => r.Recipe)]
-            });
-        }
+            Path       = target.relative,
+            Size       = target.size,
+            Sha256     = target.Hash,
+            Component  = target.component,
+            Executable = IsExecutable(target),
+            Recipes    = [..recipes[target].Select(r => r.Recipe)]
+        });
+
+        // A rebuilt bundle has no hash. The apply doesn't compress data the
+        // same way that Unity does, so the rebuilt bytes differ from the
+        // build's. The apply checks each entry's hash instead.
+        IEnumerable<OutputFile> bundleOutputs = rebuilt.Select(b => new OutputFile
+        {
+            Path      = b.Key.relative,
+            Component = b.Key.component,
+            Bundle    = b.Value
+        });
+
+        // A rebuilt bundle has no blobs, so sorting it in here does not change
+        // the order of the blobs in the sections.
+        manifest.Outputs =
+        [
+            ..outputs.Concat(bundleOutputs)
+                     .OrderBy(t => t.Component)
+                     .ThenBy(t => t.Path, StringComparer.OrdinalIgnoreCase)
+        ];
 
         manifest.Components =
         [
@@ -197,7 +253,6 @@ public static partial class PatchBuilder
 
         GC.Collect(2, GCCollectionMode.Forced, true, true);
         WriteFile(outPath, manifest, [..ordered.SelectMany(t => recipes[t])], o, report);
-        Directory.Delete(spool, true);
         log.WriteLine($"wrote {outPath} ({new FileInfo(outPath).Length / 1048576.0:F1} MB) at {clock.Elapsed.TotalSeconds:F0}s");
         return new BuildResult(manifest, report.ToString());
     }
@@ -211,7 +266,8 @@ public static partial class PatchBuilder
         throw new PatchException($"{target} has no KSP player (KSP_x64.exe, KSP.x86_64 or KSP.app); pass the platform explicitly");
     }
 
-    private static List<SourceInstall> LoadSources(IReadOnlyList<BuildSource> sources, string[] excludes)
+    private static List<SourceInstall> LoadSources(
+        IReadOnlyList<BuildSource> sources, string[] excludes, BundleCache bundles)
     {
         List<SourceInstall> loaded = [];
         foreach (BuildSource source in sources)
@@ -225,6 +281,14 @@ public static partial class PatchBuilder
                 {
                     files[file.relative] = file;
                 }
+            }
+
+            // Stock keeps much of its content compressed in bundles. Adding the
+            // files inside them as sources lets outputs copy from, and diff
+            // against, that content.
+            foreach (FileEntry entry in BundleEntries(files.Values, bundles))
+            {
+                files.TryAdd(entry.relative, entry);
             }
 
             string name = source.Name ?? BuildId(source.Roots) ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(source.Roots[0])));
@@ -261,6 +325,68 @@ public static partial class PatchBuilder
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Lists the files inside every UnityFS bundle in <paramref name="files"/>,
+    /// each at <c>[path-to-bundle]/[path-in-bundle]</c>.
+    /// </summary>
+    private static List<FileEntry> BundleEntries(IEnumerable<FileEntry> files, BundleCache bundles)
+    {
+        ConcurrentBag<FileEntry> entries = [];
+        ParallelOptions parallel = new() { MaxDegreeOfParallelism = Environment.ProcessorCount };
+        Parallel.ForEach(files, parallel, file =>
+        {
+            if (!BundleFile.IsBundle(file.full))
+                return;
+
+            foreach ((string name, string full, long size) in bundles.Extract(file).Entries)
+            {
+                string relative = $"{file.relative}/{name}";
+                entries.Add(new FileEntry(relative, full, size, file.component, true));
+            }
+        });
+
+        return [..entries.OrderBy(e => e.relative, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Finds the bundles in the build that an apply rebuilds from their
+    /// entries: every bundle with a <see cref="BundleFile.Layout"/> that
+    /// differs from stock in at least one source.
+    /// </summary>
+    private static Dictionary<FileEntry, BundleLayout> RebuiltBundles(
+        List<FileEntry> targetFiles, List<SourceInstall> sources, BundleCache bundles)
+    {
+        List<Dictionary<string, FileEntry>> byPath =
+        [
+            ..sources.Select(s => s.Files.ToDictionary(
+                f => f.relative, StringComparer.OrdinalIgnoreCase))
+        ];
+
+        bool Unchanged(Dictionary<string, FileEntry> source, FileEntry file) =>
+            source.TryGetValue(file.relative, out FileEntry? stock)
+            && stock.size == file.size
+            && stock.Hash == file.Hash;
+
+        ConcurrentDictionary<FileEntry, BundleLayout> rebuilt = new();
+        ParallelOptions parallel = new() { MaxDegreeOfParallelism = Environment.ProcessorCount };
+        Parallel.ForEach(targetFiles, parallel, file =>
+        {
+            if (!BundleFile.IsBundle(file.full))
+                return;
+            // A bundle that every source has unchanged is copied as it is.
+            if (byPath.All(s => Unchanged(s, file)))
+                return;
+
+            // A bundle without a layout stays a file. If it is uncompressed,
+            // its bytes already contain its entries unchanged, so copies from
+            // the stock entries still match it.
+            if (bundles.Extract(file).Layout is { } layout)
+                rebuilt[file] = layout;
+        });
+
+        return new Dictionary<FileEntry, BundleLayout>(rebuilt);
     }
 
     private static bool Excluded(string relative, string[] excludes) => excludes.Any(e => FileSystemName.MatchesSimpleExpression(e, relative))
@@ -608,7 +734,9 @@ public static partial class PatchBuilder
         return
         [
             ..sources.SelectMany(s => s.Files)
-                     .Where(b => b.component == component && !shipped.Contains(b.relative))
+                     .Where(b => b.component == component
+                              && !b.inBundle
+                              && !shipped.Contains(b.relative))
                      .Select(b => b.relative)
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .Order(StringComparer.OrdinalIgnoreCase)
@@ -718,9 +846,14 @@ public static partial class PatchBuilder
         }
     }
 
-    private sealed class FileEntry(string relative, string full, long size, int component)
+    /// <param name="inBundle">
+    /// True for a file that was extracted from a UnityFS bundle.
+    /// </param>
+    private sealed class FileEntry(
+        string relative, string full, long size, int component, bool inBundle = false)
     {
         public readonly int component = component;
+        public readonly bool inBundle = inBundle;
         private readonly Lazy<string> hash = new(() => PatchApplier.Sha256Hex(full));
         public readonly string relative = relative, full = full;
         public readonly long size = size;
@@ -728,6 +861,75 @@ public static partial class PatchBuilder
     }
 
     private sealed record SourceInstall(string Id, List<FileEntry> Files);
+
+    /// <summary>
+    /// The files that were extracted from a bundle, and the bundle's <see
+    /// cref="BundleFile.Layout"/>.
+    /// </summary>
+    private sealed record ExtractedBundle(
+        BundleLayout? Layout, List<(string Name, string Full, long Size)> Entries);
+
+    /// <summary>
+    /// Extracts bundles into <paramref name="directory"/>, once for each
+    /// distinct bundle.
+    /// </summary>
+    private sealed class BundleCache(string directory, TextWriter log)
+    {
+        private static readonly ExtractedBundle None = new(null, []);
+        private readonly ConcurrentDictionary<string, Lazy<ExtractedBundle>> bundles = new();
+
+        // Keyed by hash, because several source installs and the build often
+        // contain the same bundle.
+        public ExtractedBundle Extract(FileEntry bundle)
+        {
+            Lazy<ExtractedBundle> extracted = this.bundles.GetOrAdd(
+                bundle.Hash,
+                hash => new Lazy<ExtractedBundle>(
+                    () => Unpack(bundle, Path.Combine(directory, hash))));
+            return extracted.Value;
+        }
+
+        private ExtractedBundle Unpack(FileEntry bundle, string into)
+        {
+            try
+            {
+                using BundleFile? unity = BundleFile.Open(bundle.full);
+                if (unity is null)
+                    return None;
+
+                Directory.CreateDirectory(into);
+                List<(string, string, long)> entries = [];
+                Dictionary<string, Stream> outputs = new(StringComparer.Ordinal);
+                try
+                {
+                    // Entry names can contain '/' and characters that file
+                    // names can't, so each extracted file is named after its
+                    // position in the bundle.
+                    foreach ((string name, long size) in unity.Entries)
+                    {
+                        string full = Path.Combine(
+                            into, entries.Count.ToString(CultureInfo.InvariantCulture));
+                        outputs[name] = File.Create(full);
+                        entries.Add((name, full, size));
+                    }
+
+                    unity.Extract(outputs);
+                }
+                finally
+                {
+                    foreach (Stream output in outputs.Values)
+                        output.Dispose();
+                }
+
+                return new ExtractedBundle(unity.Layout, entries);
+            }
+            catch (InvalidDataException e)
+            {
+                log.WriteLine($"  not reading {bundle.relative} as a bundle: {e.Message}");
+                return None;
+            }
+        }
+    }
 
     /// <summary>
     /// A segment plus where its bytes come from: <see cref="Source"/> is the stock file a copy or bsdiff reads; literal

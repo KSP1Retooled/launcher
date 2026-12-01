@@ -17,6 +17,25 @@ for the files the earlier ones cannot provide, in sections of their own that oth
 A file every source has as the build ships it is not checked: an apply leaves the install's copy alone if it was edited
 or missing, unless another output reads it (a side-by-side apply links the edited copy across, as it does a stock one).
 
+Stock KSP keeps much of its content in UnityFS bundles, such as the `.ksp` files and the DLC's `AssetBundles`
+folders. These bundles store their data compressed with LZMA. `build` reads every bundle in a source (the reader in
+`UnityFS` handles UnityFS versions 6 to 9, which covers stock KSP and Unity 6), and it adds each file inside a bundle as
+a stock source at `<bundle>/<entry>`. That source holds the file's
+uncompressed bytes. During an apply, a source path refers to a bundle entry when no file exists at that path but a
+bundle exists at its parent path.
+
+When the build ships a compressed bundle that differs from stock, `build` plans each file inside it as an output at
+`<bundle>/<entry>`. These outputs are diffed against the stock entries and hash-checked like any other file. The apply
+then rebuilds the bundle from them, with the same compression as the build's bundle. The rebuilt bundle contains the
+same entries as the build's bundle, but its bytes are different, because the apply does not compress data the same way
+that Unity does. For that reason, the rebuilt bundle has no hash. A bundle that every source has unchanged
+stays an ordinary file, and so does an uncompressed bundle.
+
+Bundles are slow to read and write, so an apply decompresses each stock bundle only once, while it checks the bundle's
+entries, at about 60 MB/s for LZMA ([Lzma.Net](https://github.com/zcsizmadia/Lzma.Net)). It compresses an LZ4 bundle's
+blocks on every core ([K4os.Compression.LZ4](https://github.com/MiloszKrajewski/K4os.Compression.LZ4)), at about
+200 MB/s on a desktop CPU, but an LZMA bundle on one core, at about 3 MB/s.
+
 `build --copy <path>,...` takes a file or directory out of the patch altogether, for what a patch must not depend on,
 such as a folder that mods overwrite or whose copies differ between stores: it is in no tree, so nothing checks,
 replaces or removes it, and an install keeps it as it is. The patch file records it, and a side-by-side apply, which
