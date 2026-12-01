@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Threading.Tasks.Dataflow;
 using K4os.Compression.LZ4;
 using KSP.Retooled.Patch.Models.Manifest;
 
@@ -99,9 +100,26 @@ internal static class BundleWriter
     {
         CompressionType type = hc ? CompressionType.LZ4_HC : CompressionType.LZ4;
         List<BlockRecord> blocks = [];
+        int window = Environment.ProcessorCount * 4;
+        TransformBlock<LZ4Block, LZ4Block> compressor = new(
+            block =>
+            {
+                block.CompressedLength = Codec.CompressLz4(
+                    block.Data.AsSpan(0, block.Length), block.Compressed, hc);
+                return block;
+            },
+            new ExecutionDataflowBlockOptions
+            {
+                MaxDegreeOfParallelism = Environment.ProcessorCount,
+                BoundedCapacity = window,
+                EnsureOrdered = true
+            }
+        );
 
-        void Write(LZ4Block block)
+        int pending = 0;
+        LZ4Block WriteNext()
         {
+            LZ4Block block = compressor.Receive();
             if (aligned)
                 Pad(output, Align16(output.Position));
 
@@ -117,58 +135,62 @@ internal static class BundleWriter
                 (uint)block.Length, (uint)stored.Length, (ushort)storedType, output.Position));
             output.Write(stored);
 
-            ArrayPool<byte>.Shared.Return(block.Data);
-            ArrayPool<byte>.Shared.Return(block.Compressed);
+            pending--;
+            return block;
         }
 
-        // Each block is compressed on its own, so the blocks are compressed in
-        // parallel, and written in the order that they were read. Reading
-        // waits while a window of blocks is waiting to be written, so that
-        // only that window is in memory.
-        int window = Environment.ProcessorCount * 4;
-        Queue<Task<LZ4Block>> pending = new();
-        foreach ((byte[] data, int length) in ReadBlocks(files))
+        List<byte[]> buffers = [];
+        byte[] Rent(int size)
         {
-            if (pending.Count == window)
-                Write(pending.Dequeue().GetAwaiter().GetResult());
-
-            pending.Enqueue(Task.Run(() => CompressBlock(data, length, hc)));
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(size);
+            buffers.Add(buffer);
+            return buffer;
         }
 
-        while (pending.Count > 0)
-            Write(pending.Dequeue().GetAwaiter().GetResult());
-
-        return blocks;
-    }
-
-    private static LZ4Block CompressBlock(byte[] data, int length, bool hc)
-    {
-        byte[] compressed = ArrayPool<byte>.Shared.Rent(LZ4Codec.MaximumOutputSize(length));
-        int compressedLength = Codec.CompressLz4(data.AsSpan(0, length), compressed, hc);
-        return new LZ4Block(data, length, compressed, compressedLength);
-    }
-
-    /// <summary>
-    /// The contents of <paramref name="files"/>, one after another, in blocks
-    /// of <see cref="LZ4_BLOCK_SIZE"/> bytes. The last block can be shorter.
-    /// Each block is in an array from <see cref="ArrayPool{T}.Shared"/>, which
-    /// can be longer than the block.
-    /// </summary>
-    private static IEnumerable<(byte[] Data, int Length)> ReadBlocks(List<string> files)
-    {
-        using ConcatenatedFiles input = new(files);
-        while (true)
+        try
         {
-            byte[] data = ArrayPool<byte>.Shared.Rent(LZ4_BLOCK_SIZE);
-            int length = input.ReadAtLeast(data.AsSpan(0, LZ4_BLOCK_SIZE), LZ4_BLOCK_SIZE, false);
-            if (length is 0)
+            using ConcatenatedFiles input = new(files);
+            while (true)
             {
-                ArrayPool<byte>.Shared.Return(data);
-                yield break;
+                // Once the window is full, write the oldest block and reuse its buffers.
+                LZ4Block block = pending == window
+                    ? WriteNext()
+                    : new LZ4Block(Rent(LZ4_BLOCK_SIZE), Rent(LZ4Codec.MaximumOutputSize(LZ4_BLOCK_SIZE)));
+                block.Length = input.ReadAtLeast(
+                    block.Data.AsSpan(0, LZ4_BLOCK_SIZE), LZ4_BLOCK_SIZE, throwOnEndOfStream: false);
+                if (block.Length == 0)
+                    break;
+
+                if (!compressor.Post(block))
+                    throw new InvalidOperationException("LZ4 compressor declined a block");
+
+                pending++;
             }
 
-            yield return (data, length);
+            while (pending > 0)
+                WriteNext();
         }
+        catch (Exception error)
+        {
+            ((IDataflowBlock)compressor).Fault(error);
+            throw;
+        }
+        finally
+        {
+            // Even after a fault, a worker can still be using a rented buffer.
+            compressor.Complete();
+            try
+            {
+                compressor.Completion.GetAwaiter().GetResult();
+            }
+            finally
+            {
+                foreach (byte[] buffer in buffers)
+                    ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        return blocks;
     }
 
     /// <summary>
@@ -249,11 +271,13 @@ internal static class BundleWriter
     /// A block of an LZ4 bundle's data, and the block once compressed. Both
     /// arrays come from <see cref="ArrayPool{T}.Shared"/>.
     /// </summary>
-    /// <param name="CompressedLength">
-    /// The size of the compressed block, which is 0 if it didn't compress.
-    /// </param>
-    private sealed record LZ4Block(
-        byte[] Data, int Length, byte[] Compressed, int CompressedLength);
+    private sealed class LZ4Block(byte[] data, byte[] compressed)
+    {
+        public byte[] Data { get; } = data;
+        public byte[] Compressed { get; } = compressed;
+        public int Length { get; set; }
+        public int CompressedLength { get; set; }
+    }
 
     /// <summary>
     /// Reads several files one after another, as if they were one file.

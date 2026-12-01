@@ -53,7 +53,9 @@ internal static class Codec
                 using (Stream stream = OpenLzma(compressed, size))
                 {
                     byte[] bytes = new byte[size];
-                    ReadAll(stream, bytes);
+                    if (stream.ReadAtLeast(bytes, size, throwOnEndOfStream: false) != size)
+                        throw new InvalidDataException("compressed block ends early");
+
                     return bytes;
                 }
 
@@ -101,18 +103,6 @@ internal static class Codec
     /// </summary>
     public static int CompressLz4(ReadOnlySpan<byte> input, Span<byte> output, bool hc) =>
         LZ4Codec.Encode(input, output, hc ? LZ4Level.L09_HC : LZ4Level.L00_FAST);
-
-    private static void ReadAll(Stream stream, Span<byte> buffer)
-    {
-        while (!buffer.IsEmpty)
-        {
-            int n = stream.Read(buffer);
-            if (n is 0)
-                throw new InvalidDataException("compressed block ends early");
-
-            buffer = buffer[n..];
-        }
-    }
 
     /// <summary>
     /// Passes reads through to an LZMA stream, and reports its errors as
