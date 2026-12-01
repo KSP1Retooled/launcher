@@ -36,22 +36,9 @@ public sealed class PatchFile
     public static PatchFile Open(string path)
     {
         using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        Span<byte> header = stackalloc byte[HEADER_SIZE];
-        if (file.Length < HEADER_SIZE || file.ReadAtLeast(header, HEADER_SIZE, false) < HEADER_SIZE
-                                      || !header[..8].SequenceEqual(Magic))
-        {
-            throw new InvalidDataException($"{path} is not a retooled patch file (or was made by an older patch tool)");
-        }
-
-        long offset = (long)BinaryPrimitives.ReadUInt64LittleEndian(header[8..]);
-        long length = (long)BinaryPrimitives.ReadUInt64LittleEndian(header[16..]);
-        if (offset < HEADER_SIZE || length <= 0 || offset + length > file.Length)
-        {
-            throw new InvalidDataException($"{path}: truncated patch file");
-        }
-
-        byte[] compressed = new byte[length];
-        file.Position = offset;
+        PatchFileHeader header = PatchFileHeader.Read(file, path);
+        byte[] compressed = new byte[header.ManifestLength];
+        file.Position = header.ManifestOffset;
         file.ReadExactly(compressed);
         using Decompressor decompressor = new();
         PatchManifest manifest = PatchManifest.FromJson(decompressor.Unwrap(compressed));
@@ -61,10 +48,32 @@ public sealed class PatchFile
                                          + $"{PatchManifest.OLDEST_VERSION} to {PatchManifest.CURRENT_VERSION}");
         }
 
-        Section? section = manifest.Sections.FirstOrDefault(section => section.Offset < HEADER_SIZE || section.Offset + section.Length > offset);
+        Section? section = manifest.Sections.FirstOrDefault(section => section.Offset < HEADER_SIZE || section.Offset + section.Length > header.ManifestOffset);
         return section is null
                    ? new PatchFile(Path.GetFullPath(path), manifest)
                    : throw new InvalidDataException($"{path}: section {section.Name} lies outside the file");
+    }
+
+    private readonly record struct PatchFileHeader(long ManifestOffset, long ManifestLength)
+    {
+        public static PatchFileHeader Read(Stream file, string path)
+        {
+            Span<byte> header = stackalloc byte[HEADER_SIZE];
+            if (file.Length < HEADER_SIZE || file.ReadAtLeast(header, HEADER_SIZE, false) < HEADER_SIZE
+                                          || !header[..8].SequenceEqual(Magic))
+            {
+                throw new InvalidDataException($"{path} is not a retooled patch file (or was made by an older patch tool)");
+            }
+
+            long offset = (long)BinaryPrimitives.ReadUInt64LittleEndian(header[8..]);
+            long length = (long)BinaryPrimitives.ReadUInt64LittleEndian(header[16..]);
+            if (offset < HEADER_SIZE || length <= 0 || offset > file.Length - length)
+            {
+                throw new InvalidDataException($"{path}: truncated patch file");
+            }
+
+            return new PatchFileHeader(offset, length);
+        }
     }
 
     /// <summary>

@@ -16,32 +16,19 @@ public static class BsPatch
 
     public static void Apply(ReadOnlySpan<byte> old, ReadOnlySpan<byte> patch, Stream output)
     {
-        if (patch.Length < HEADER_SIZE) throw new InvalidDataException("bsdiff patch shorter than its header");
-
-        long controlCount = BinaryPrimitives.ReadInt64LittleEndian(patch);
-        long diffLength = BinaryPrimitives.ReadInt64LittleEndian(patch[8..]);
-        long extraLength = BinaryPrimitives.ReadInt64LittleEndian(patch[16..]);
-        long newSize = BinaryPrimitives.ReadInt64LittleEndian(patch[24..]);
-        if (controlCount < 0 || diffLength < 0 || extraLength < 0 || newSize < 0
-         || HEADER_SIZE + (controlCount * 24) + diffLength + extraLength != patch.Length)
-        {
-            throw new InvalidDataException("bsdiff patch header does not match its length");
-        }
-
-        ReadOnlySpan<byte> control = patch.Slice(HEADER_SIZE, (int)(controlCount * 24));
-        ReadOnlySpan<byte> diff = patch.Slice(HEADER_SIZE + control.Length, (int)diffLength);
-        ReadOnlySpan<byte> extra = patch.Slice(HEADER_SIZE + control.Length + (int)diffLength, (int)extraLength);
+        Header header = Header.Read(patch);
+        ReadOnlySpan<byte> control = patch.Slice(HEADER_SIZE, header.ControlCount * Control.SIZE);
+        ReadOnlySpan<byte> diff = patch.Slice(HEADER_SIZE + control.Length, header.DiffLength);
+        ReadOnlySpan<byte> extra = patch.Slice(HEADER_SIZE + control.Length + diff.Length, header.ExtraLength);
 
         byte[] buffer = ArrayPool<byte>.Shared.Rent(1 << 16);
         try
         {
             long oldPos = 0, newPos = 0;
-            for (int c = 0; c < controlCount; c++)
+            for (int c = 0; c < header.ControlCount; c++)
             {
-                long add = BinaryPrimitives.ReadInt64LittleEndian(control[(c * 24)..]);
-                long copy = BinaryPrimitives.ReadInt64LittleEndian(control[((c * 24) + 8)..]);
-                long seek = BinaryPrimitives.ReadInt64LittleEndian(control[((c * 24) + 16)..]);
-                if (add < 0 || copy < 0 || newPos + add + copy > newSize || add > diff.Length || copy > extra.Length)
+                (long add, long copy, long seek) = Control.Read(control[(c * Control.SIZE)..]);
+                if (add < 0 || copy < 0 || newPos + add + copy > header.NewSize || add > diff.Length || copy > extra.Length)
                 {
                     throw new InvalidDataException("corrupt bsdiff control stream");
                 }
@@ -64,12 +51,44 @@ public static class BsPatch
                 oldPos += seek;
             }
 
-            if (newPos != newSize) throw new InvalidDataException("bsdiff patch produced the wrong length");
+            if (newPos != header.NewSize) throw new InvalidDataException("bsdiff patch produced the wrong length");
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    private readonly record struct Header(int ControlCount, int DiffLength, int ExtraLength, long NewSize)
+    {
+        public static Header Read(ReadOnlySpan<byte> patch)
+        {
+            if (patch.Length < HEADER_SIZE)
+                throw new InvalidDataException("bsdiff patch shorter than its header");
+
+            long controlCount = BinaryPrimitives.ReadInt64LittleEndian(patch);
+            long diffLength = BinaryPrimitives.ReadInt64LittleEndian(patch[8..]);
+            long extraLength = BinaryPrimitives.ReadInt64LittleEndian(patch[16..]);
+            long newSize = BinaryPrimitives.ReadInt64LittleEndian(patch[24..]);
+            if (controlCount is < 0 or > int.MaxValue || diffLength is < 0 or > int.MaxValue
+             || extraLength is < 0 or > int.MaxValue || newSize < 0
+             || HEADER_SIZE + controlCount * Control.SIZE + diffLength + extraLength != patch.Length)
+            {
+                throw new InvalidDataException("bsdiff patch header does not match its length");
+            }
+
+            return new Header((int)controlCount, (int)diffLength, (int)extraLength, newSize);
+        }
+    }
+
+    private readonly record struct Control(long Add, long Copy, long Seek)
+    {
+        public const int SIZE = 3 * sizeof(long);
+
+        public static Control Read(ReadOnlySpan<byte> bytes) => new(
+            BinaryPrimitives.ReadInt64LittleEndian(bytes),
+            BinaryPrimitives.ReadInt64LittleEndian(bytes[8..]),
+            BinaryPrimitives.ReadInt64LittleEndian(bytes[16..]));
     }
 
     // destination[i] = diff[i] + old[oldPos + i], where old bytes outside the old file count as zero

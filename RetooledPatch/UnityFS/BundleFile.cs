@@ -10,13 +10,6 @@ namespace KSP.Retooled.Patch.UnityFS;
 /// </summary>
 internal sealed class BundleFile : IDisposable
 {
-    private static readonly byte[] Signature = [.."UnityFS\0"u8];
-
-    private const ArchiveFlags SUPPORTED_FLAGS = ArchiveFlags.COMPRESSION_MASK
-                                               | ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED
-                                               | ArchiveFlags.BLOCKS_INFO_AT_END
-                                               | ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
-
     private readonly Block[] blocks;
     private readonly Dictionary<string, Entry> entries = new(StringComparer.Ordinal);
     private readonly FileStream file;
@@ -51,10 +44,10 @@ internal sealed class BundleFile : IDisposable
 
     public static bool IsBundle(string path)
     {
-        Span<byte> magic = stackalloc byte[Signature.Length];
+        Span<byte> magic = stackalloc byte[BundleHeader.Signature.Length];
         using FileStream stream = File.OpenRead(path);
         int read = stream.ReadAtLeast(magic, magic.Length, false);
-        return read == magic.Length && magic.SequenceEqual(Signature);
+        return read == magic.Length && magic.SequenceEqual(BundleHeader.Signature);
     }
 
     /// <summary>
@@ -186,55 +179,21 @@ internal sealed class BundleFile : IDisposable
 
     private static BundleFile Read(FileStream file)
     {
-        // The header holds two strings, Unity's version numbers, so 1 KB is
-        // more than enough for it.
-        byte[] head = new byte[Math.Min(file.Length, 1024)];
-        file.ReadExactly(head);
-        BigEndianReader header = new(head);
-        header.Bytes(Signature.Length);
-
-        uint version = header.UInt32();
-        if (version is < 6 or > 9)
-            throw new InvalidDataException($"UnityFS version {version} is not supported");
-
-        string generation = header.String();
-        string engine = header.String();
-        header.Int64();
-        uint infoCompressedSize = header.UInt32();
-        uint infoSize = header.UInt32();
-        ArchiveFlags flags = (ArchiveFlags)header.UInt32();
-        bool combined = flags.HasFlag(ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED);
-        if ((flags & ~SUPPORTED_FLAGS) != 0 || !combined)
-            throw new InvalidDataException($"UnityFS flags 0x{(uint)flags:x} are not supported");
-
-        long position = header.Position;
-        if (version >= 7)
-            position = Align16(position);
-
-        bool atEnd = flags.HasFlag(ArchiveFlags.BLOCKS_INFO_AT_END);
-        long infoOffset = atEnd ? file.Length - infoCompressedSize : position;
-        long dataOffset = atEnd ? position : position + infoCompressedSize;
-        if (flags.HasFlag(ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
-            dataOffset = Align16(dataOffset);
-
-        if (infoOffset < 0 || infoOffset + infoCompressedSize > file.Length || infoSize > 1 << 30)
-            throw new InvalidDataException("block and directory info lies outside the file");
-
-        byte[] compressed = new byte[infoCompressedSize];
-        file.Position = infoOffset;
+        BundleHeader header = BundleHeader.Read(file);
+        byte[] compressed = new byte[header.CompressedInfoSize];
+        file.Position = header.InfoOffset;
         file.ReadExactly(compressed);
-        CompressionType infoCompression = (CompressionType)(flags & ArchiveFlags.COMPRESSION_MASK);
-        byte[] info = Codec.Decompress(infoCompression, compressed, (int)infoSize);
+        byte[] info = Codec.Decompress(header.InfoCompression, compressed, header.InfoSize);
 
         BigEndianReader reader = new(info);
         (Block[] blocks, List<Entry> directory) =
-            ReadInfo(ref reader, version, dataOffset, file.Length);
-        BundleLayout? layout = LayoutOf(version, generation, engine, flags, blocks, directory);
+            ReadInfo(ref reader, header, file.Length);
+        BundleLayout? layout = LayoutOf(header, blocks, directory);
         return new BundleFile(file, blocks, directory, layout);
     }
 
     private static (Block[], List<Entry>) ReadInfo(
-        ref BigEndianReader reader, uint version, long dataOffset, long fileLength)
+        ref BigEndianReader reader, BundleHeader header, long fileLength)
     {
         // A hash of the data, which Unity leaves as zeros.
         reader.Bytes(16);
@@ -244,28 +203,16 @@ internal sealed class BundleFile : IDisposable
             throw new InvalidDataException("negative block count");
 
         Block[] blocks = new Block[blockCount];
-        long uncompressed = 0, next = dataOffset;
+        long uncompressed = 0, next = header.DataOffset;
         for (int i = 0; i < blockCount; i++)
         {
-            uint size = reader.UInt32();
-            uint compressedSize = reader.UInt32();
-            CompressionType type = (CompressionType)(reader.UInt16() & 0x3F);
-            if (type is not (CompressionType.NONE or CompressionType.LZMA
-                             or CompressionType.LZ4 or CompressionType.LZ4_HC))
-            {
-                throw new InvalidDataException($"unsupported block compression {(int)type}");
-            }
-
-            // Version 9 gives each block's offset from the start of the data,
-            // because it aligns each block to 16 bytes. Earlier versions store
-            // the blocks one after another.
-            long fileOffset = version >= 9 ? dataOffset + reader.Int64() : next;
-            if (fileOffset < dataOffset || fileOffset + compressedSize > fileLength)
+            Block block = Block.Read(ref reader, header, next, uncompressed);
+            if (block.FileOffset < header.DataOffset || block.FileOffset > fileLength - block.CompressedSize)
                 throw new InvalidDataException($"block {i} lies outside the file");
 
-            blocks[i] = new Block(fileOffset, uncompressed, size, compressedSize, type);
-            uncompressed += size;
-            next = fileOffset + compressedSize;
+            blocks[i] = block;
+            uncompressed += block.Size;
+            next = block.FileOffset + block.CompressedSize;
         }
 
         int entryCount = reader.Int32();
@@ -275,14 +222,7 @@ internal sealed class BundleFile : IDisposable
         List<Entry> directory = new(entryCount);
         for (int i = 0; i < entryCount; i++)
         {
-            long offset = reader.Int64();
-            long size = reader.Int64();
-            uint flags = reader.UInt32();
-            string name = reader.String();
-            if (offset < 0 || size < 0 || offset + size > uncompressed)
-                throw new InvalidDataException($"entry {name} lies outside the data");
-
-            directory.Add(new Entry(name, offset, size, flags));
+            directory.Add(Entry.Read(ref reader, uncompressed));
         }
 
         // Anything left over means that the block records weren't the size
@@ -298,12 +238,7 @@ internal sealed class BundleFile : IDisposable
     /// the bundle should stay an ordinary file (see <see cref="Layout"/>).
     /// </summary>
     private static BundleLayout? LayoutOf(
-        uint version,
-        string generation,
-        string engine,
-        ArchiveFlags flags,
-        Block[] blocks,
-        List<Entry> directory)
+        BundleHeader header, Block[] blocks, List<Entry> directory)
     {
         // A bundle can store some blocks uncompressed, but all of its
         // compressed blocks use the same compression, so the first one gives
@@ -338,10 +273,10 @@ internal sealed class BundleFile : IDisposable
                           | ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
         return new BundleLayout
         {
-            Version           = version,
-            GenerationVersion = generation,
-            EngineVersion     = engine,
-            Flags             = (uint)(flags & kept),
+            Version           = header.Version,
+            GenerationVersion = header.GenerationVersion,
+            EngineVersion     = header.EngineVersion,
+            Flags             = (uint)(header.Flags & kept),
             Compression       = compression.Value,
             Entries =
             [
@@ -385,8 +320,6 @@ internal sealed class BundleFile : IDisposable
         }
     }
 
-    private static long Align16(long position) => (position + 15) & ~15L;
-
     /// <param name="FileOffset">Where the block starts in the file.</param>
     /// <param name="DataOffset">
     /// Where the block's bytes start in the bundle's data, once decompressed.
@@ -396,10 +329,43 @@ internal sealed class BundleFile : IDisposable
         long DataOffset,
         uint Size,
         uint CompressedSize,
-        CompressionType Compression);
+        CompressionType Compression)
+    {
+        public static Block Read(
+            ref BigEndianReader reader, BundleHeader header, long nextFileOffset, long uncompressedOffset)
+        {
+            uint size = reader.UInt32();
+            uint compressedSize = reader.UInt32();
+            CompressionType type = (CompressionType)(reader.UInt16() & 0x3F);
+            if (type is not (CompressionType.NONE or CompressionType.LZMA
+                             or CompressionType.LZ4 or CompressionType.LZ4_HC))
+            {
+                throw new InvalidDataException($"unsupported block compression {(int)type}");
+            }
+
+            // Version 9 gives each block's offset from the start of the data,
+            // because it aligns each block to 16 bytes. Earlier versions store
+            // the blocks one after another.
+            long fileOffset = header.Version >= 9 ? header.DataOffset + reader.Int64() : nextFileOffset;
+            return new Block(fileOffset, uncompressedOffset, size, compressedSize, type);
+        }
+    }
 
     /// <param name="Offset">
     /// Where the entry starts in the bundle's data.
     /// </param>
-    private sealed record Entry(string Name, long Offset, long Size, uint Flags);
+    private sealed record Entry(string Name, long Offset, long Size, uint Flags)
+    {
+        public static Entry Read(ref BigEndianReader reader, long uncompressed)
+        {
+            long offset = reader.Int64();
+            long size = reader.Int64();
+            uint flags = reader.UInt32();
+            string name = reader.String();
+            if (offset < 0 || size < 0 || offset > uncompressed - size)
+                throw new InvalidDataException($"entry {name} lies outside the data");
+
+            return new Entry(name, offset, size, flags);
+        }
+    }
 }
