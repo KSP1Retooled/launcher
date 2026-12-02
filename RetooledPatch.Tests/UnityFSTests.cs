@@ -13,6 +13,11 @@ namespace KSP.Retooled.Patch.Tests;
 /// </summary>
 public sealed class UnityFSTests : IDisposable
 {
+    private const BundleFlags Combined = BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED;
+
+    private const BundleFlags CombinedAndPadded =
+        Combined | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
+
     private readonly Dictionary<string, byte[]> entries;
     private readonly string root = Directory.CreateTempSubdirectory("retooled-unityfs-").FullName;
 
@@ -52,18 +57,27 @@ public sealed class UnityFSTests : IDisposable
 
     private string EntryFile(string name) => Path.Combine(this.root, name + ".bin");
 
-    private BundleLayout Layout(uint version, BundleCompression compression, uint flags) => new()
+    private BundleLayout Layout(
+        uint version, BundleCompression compression, BundleFlags flags)
     {
-        Version           = version,
-        GenerationVersion = "5.x.x",
-        EngineVersion     = "6000.7.0b11",
-        Flags             = flags,
-        Compression       = compression,
-        Entries =
-        [
-            ..this.entries.Keys.Select(n => new BundleEntry { Name = n, Flags = 4 })
-        ]
-    };
+        return new()
+        {
+            Version = version,
+            GenerationVersion = "5.x.x",
+            EngineVersion = "6000.7.0b11",
+            Flags = flags,
+            Compression = compression,
+            Entries =
+            [
+                ..this.entries.Keys.Select(n => new BundleEntry
+                {
+                    Name  = n,
+                    Flags = BundleEntryFlags.SERIALIZED_FILE
+                })
+            ]
+        };
+    }
+
 
     private static Dictionary<string, byte[]> ReadOurs(string path)
     {
@@ -110,7 +124,7 @@ public sealed class UnityFSTests : IDisposable
     {
         string path = Path.Combine(this.root, "bundle");
 
-        BundleWriter.Write(path, this.Layout(7, compression, 0x40), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(7, compression, Combined), this.EntryFile);
 
         AssertSameEntries(ReadAssetsTools(path));
         using BundleFile bundle = BundleFile.Open(path)!;
@@ -171,12 +185,12 @@ public sealed class UnityFSTests : IDisposable
     {
         string path = Path.Combine(this.root, "bundle");
 
-        BundleWriter.Write(path, this.Layout(9, compression, 0x240), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(9, compression, CombinedAndPadded), this.EntryFile);
 
         AssertSameEntries(ReadOurs(path));
         using BundleFile bundle = BundleFile.Open(path)!;
         Assert.Equal(9u, bundle.Layout!.Version);
-        Assert.Equal(0x240u, bundle.Layout.Flags);
+        Assert.Equal(CombinedAndPadded, bundle.Layout.Flags);
 
         // The header's flags and, with the padding flag, a data section that
         // starts at a multiple of 16.
@@ -189,7 +203,7 @@ public sealed class UnityFSTests : IDisposable
     public void AnUnknownVersionIsRejected()
     {
         string path = Path.Combine(this.root, "bundle");
-        BundleWriter.Write(path, this.Layout(7, BundleCompression.LZ4, 0x40), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(7, BundleCompression.LZ4, Combined), this.EntryFile);
         byte[] bytes = File.ReadAllBytes(path);
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), 10);
         File.WriteAllBytes(path, bytes);

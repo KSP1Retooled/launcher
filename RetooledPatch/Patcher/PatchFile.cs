@@ -54,6 +54,14 @@ public sealed class PatchFile
                    : throw new InvalidDataException($"{path}: section {section.Name} lies outside the file");
     }
 
+    /// <summary>
+    /// A forward-only reader of one section's decompressed blobs.
+    /// </summary>
+    public SectionReader OpenSection(int index) => new(this.FilePath, this.Manifest.Sections[index]);
+
+    public static string Describe(PatchManifest m) => $"{m.Platform} patch: {m.Outputs.Count} outputs, {m.Sources.Count} stock files, "
+                                                    + $"sources {string.Join(", ", m.Variants.Select(v => v.Id))}";
+
     private readonly record struct PatchFileHeader(long ManifestOffset, long ManifestLength)
     {
         public static PatchFileHeader Read(Stream file, string path)
@@ -75,12 +83,4 @@ public sealed class PatchFile
             return new PatchFileHeader(offset, length);
         }
     }
-
-    /// <summary>
-    /// A forward-only reader of one section's decompressed blobs.
-    /// </summary>
-    public SectionReader OpenSection(int index) => new(this.FilePath, this.Manifest.Sections[index]);
-
-    public static string Describe(PatchManifest m) => $"{m.Platform} patch: {m.Outputs.Count} outputs, {m.Sources.Count} stock files, "
-                                                    + $"sources {string.Join(", ", m.Variants.Select(v => v.Id))}";
 }

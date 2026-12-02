@@ -2,18 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace KSP.Retooled.Patch.Models.Manifest;
 
-public enum BundleCompression
-{
-    [JsonStringEnumMemberName("Lz4")]
-    LZ4,
-
-    [JsonStringEnumMemberName("Lz4Hc")]
-    LZ4_HC,
-
-    [JsonStringEnumMemberName("Lzma")]
-    LZMA
-}
-
 /// <summary>
 /// The settings that an apply needs to rebuild a compressed UnityFS bundle that
 /// the build ships, from the outputs at <c>[path-to-bundle]/[path-in-bundle]</c>.
@@ -40,7 +28,8 @@ public sealed class BundleLayout
     /// The flags in the bundle's header, apart from the ones that describe how
     /// and where its block and directory info is stored.
     /// </summary>
-    public uint Flags { get; set; }
+    [JsonConverter(typeof(JsonNumberEnumConverter<BundleFlags>))]
+    public BundleFlags Flags { get; set; }
 
     public BundleCompression Compression { get; set; }
 
@@ -55,9 +44,6 @@ public sealed class BundleEntry
 {
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The flags that Unity stores for this entry. The flag 0x04 marks a
-    /// serialized file, which is an assets file.
-    /// </summary>
-    public uint Flags { get; set; }
+    [JsonConverter(typeof(JsonNumberEnumConverter<BundleEntryFlags>))]
+    public BundleEntryFlags Flags { get; set; }
 }

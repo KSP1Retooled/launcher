@@ -1,20 +1,22 @@
+using KSP.Retooled.Patch.Models.Manifest;
+
 namespace KSP.Retooled.Patch.UnityFS;
 
 /// <summary>
 /// The UnityFS header and the file offsets of the block info and bundle data.
 /// </summary>
 internal sealed record BundleHeader(
-    uint Version, string GenerationVersion, string EngineVersion, ArchiveFlags Flags,
+    uint Version, string GenerationVersion, string EngineVersion, BundleFlags Flags,
     uint CompressedInfoSize, int InfoSize, long InfoOffset, long DataOffset)
 {
     public static ReadOnlySpan<byte> Signature => "UnityFS\0"u8;
 
-    private const ArchiveFlags SUPPORTED_FLAGS = ArchiveFlags.COMPRESSION_MASK
-                                               | ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED
-                                               | ArchiveFlags.BLOCKS_INFO_AT_END
-                                               | ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
+    private const BundleFlags SUPPORTED_FLAGS = BundleFlags.COMPRESSION_MASK
+                                              | BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED
+                                              | BundleFlags.BLOCKS_INFO_AT_END
+                                              | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
 
-    public CompressionType InfoCompression => (CompressionType)(this.Flags & ArchiveFlags.COMPRESSION_MASK);
+    public BundleCompression InfoCompression => (BundleCompression)(this.Flags & BundleFlags.COMPRESSION_MASK);
 
     public static BundleHeader Read(Stream file)
     {
@@ -33,15 +35,15 @@ internal sealed record BundleHeader(
         reader.Int64(); // Declared bundle size. Use the actual file length for bounds checks.
         uint compressedInfoSize = reader.UInt32();
         uint infoSize = reader.UInt32();
-        ArchiveFlags flags = (ArchiveFlags)reader.UInt32();
-        if ((flags & ~SUPPORTED_FLAGS) != 0 || !flags.HasFlag(ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED))
+        BundleFlags flags = (BundleFlags)reader.UInt32();
+        if ((flags & ~SUPPORTED_FLAGS) != 0 || !flags.HasFlag(BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED))
             throw new InvalidDataException($"UnityFS flags 0x{(uint)flags:x} are not supported");
 
         long headerEnd = version >= 7 ? Align16(reader.Position) : reader.Position;
-        bool atEnd = flags.HasFlag(ArchiveFlags.BLOCKS_INFO_AT_END);
+        bool atEnd = flags.HasFlag(BundleFlags.BLOCKS_INFO_AT_END);
         long infoOffset = atEnd ? file.Length - compressedInfoSize : headerEnd;
         long dataOffset = atEnd ? headerEnd : headerEnd + compressedInfoSize;
-        if (flags.HasFlag(ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
+        if (flags.HasFlag(BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
             dataOffset = Align16(dataOffset);
 
         if (infoOffset < 0 || infoOffset > file.Length - compressedInfoSize || infoSize > 1 << 30)

@@ -59,6 +59,30 @@ public static class BsPatch
         }
     }
 
+    // destination[i] = diff[i] + old[oldPos + i], where old bytes outside the old file count as zero
+    private static void AddOld(ReadOnlySpan<byte> diff, ReadOnlySpan<byte> old, long oldPos, Span<byte> destination)
+    {
+        diff.CopyTo(destination);
+        long start = Math.Max(oldPos, 0), end = Math.Min(oldPos + diff.Length, old.Length);
+        if (start >= end) return;
+
+        Span<byte> target = destination[(int)(start - oldPos)..(int)(end - oldPos)];
+        ReadOnlySpan<byte> source = old[(int)start..(int)end];
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            for (; i + Vector<byte>.Count <= target.Length; i += Vector<byte>.Count)
+            {
+                (new Vector<byte>(target[i..]) + new Vector<byte>(source[i..])).CopyTo(target[i..]);
+            }
+        }
+
+        for (; i < target.Length; i++)
+        {
+            target[i] += source[i];
+        }
+    }
+
     private readonly record struct Header(int ControlCount, int DiffLength, int ExtraLength, long NewSize)
     {
         public static Header Read(ReadOnlySpan<byte> patch)
@@ -89,29 +113,5 @@ public static class BsPatch
             BinaryPrimitives.ReadInt64LittleEndian(bytes),
             BinaryPrimitives.ReadInt64LittleEndian(bytes[8..]),
             BinaryPrimitives.ReadInt64LittleEndian(bytes[16..]));
-    }
-
-    // destination[i] = diff[i] + old[oldPos + i], where old bytes outside the old file count as zero
-    private static void AddOld(ReadOnlySpan<byte> diff, ReadOnlySpan<byte> old, long oldPos, Span<byte> destination)
-    {
-        diff.CopyTo(destination);
-        long start = Math.Max(oldPos, 0), end = Math.Min(oldPos + diff.Length, old.Length);
-        if (start >= end) return;
-
-        Span<byte> target = destination[(int)(start - oldPos)..(int)(end - oldPos)];
-        ReadOnlySpan<byte> source = old[(int)start..(int)end];
-        int i = 0;
-        if (Vector.IsHardwareAccelerated)
-        {
-            for (; i + Vector<byte>.Count <= target.Length; i += Vector<byte>.Count)
-            {
-                (new Vector<byte>(target[i..]) + new Vector<byte>(source[i..])).CopyTo(target[i..]);
-            }
-        }
-
-        for (; i < target.Length; i++)
-        {
-            target[i] += source[i];
-        }
     }
 }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using K4os.Compression.LZ4;
+using KSP.Retooled.Patch.Models.Manifest;
 using LzmaNet;
 
 namespace KSP.Retooled.Patch.UnityFS;
@@ -31,25 +32,25 @@ internal static class Codec
     /// <paramref name="size"/> bytes once decompressed.
     /// </summary>
     /// <exception cref="InvalidDataException">The data is corrupt.</exception>
-    public static byte[] Decompress(CompressionType type, byte[] compressed, int size)
+    public static byte[] Decompress(BundleCompression type, byte[] compressed, int size)
     {
         switch (type)
         {
-            case CompressionType.NONE:
+            case BundleCompression.NONE:
                 if (compressed.Length != size)
                     throw new InvalidDataException("uncompressed block has the wrong size");
 
                 return compressed;
 
-            case CompressionType.LZ4:
-            case CompressionType.LZ4_HC:
+            case BundleCompression.LZ4:
+            case BundleCompression.LZ4_HC:
                 byte[] decoded = new byte[size];
                 if (LZ4Codec.Decode(compressed, decoded) != size)
                     throw new InvalidDataException("LZ4 block is corrupt");
 
                 return decoded;
 
-            case CompressionType.LZMA:
+            case BundleCompression.LZMA:
                 using (Stream stream = OpenLzma(compressed, size))
                 {
                     byte[] bytes = new byte[size];

@@ -243,18 +243,10 @@ internal sealed class BundleFile : IDisposable
         // A bundle can store some blocks uncompressed, but all of its
         // compressed blocks use the same compression, so the first one gives
         // it.
-        CompressionType type = blocks.Select(b => b.Compression)
-                                     .FirstOrDefault(c => c is not CompressionType.NONE);
-
-        BundleCompression? compression = type switch
-        {
-            CompressionType.LZMA   => BundleCompression.LZMA,
-            CompressionType.LZ4    => BundleCompression.LZ4,
-            CompressionType.LZ4_HC => BundleCompression.LZ4_HC,
-            _                      => null
-        };
-
-        if (compression is null)
+        BundleCompression compression = blocks
+            .Select(b => b.Compression)
+            .FirstOrDefault(c => c is not BundleCompression.NONE);
+        if (compression is BundleCompression.NONE)
             return null;
 
         // The writer compresses LZMA data as one block, which Lzma.Net holds
@@ -269,15 +261,15 @@ internal sealed class BundleFile : IDisposable
         if (!directory.All(e => !string.IsNullOrEmpty(e.Name) && names.Add(e.Name)))
             return null;
 
-        ArchiveFlags kept = ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED
-                          | ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
+        BundleFlags kept = BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED
+                         | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
         return new BundleLayout
         {
             Version           = header.Version,
             GenerationVersion = header.GenerationVersion,
             EngineVersion     = header.EngineVersion,
-            Flags             = (uint)(header.Flags & kept),
-            Compression       = compression.Value,
+            Flags             = header.Flags & kept,
+            Compression       = compression,
             Entries =
             [
                 ..directory.Select(e => new BundleEntry
@@ -296,12 +288,12 @@ internal sealed class BundleFile : IDisposable
     private Stream OpenBlock(Block block)
     {
         this.file.Position = block.FileOffset;
-        if (block.Compression is CompressionType.NONE)
+        if (block.Compression is BundleCompression.NONE)
             return new BoundedStream(this.file, block.Size);
 
         byte[] compressed = new byte[block.CompressedSize];
         this.file.ReadExactly(compressed);
-        if (block.Compression is CompressionType.LZMA)
+        if (block.Compression is BundleCompression.LZMA)
             return Codec.OpenLzma(compressed, block.Size);
 
         return new MemoryStream(Codec.Decompress(block.Compression, compressed, (int)block.Size));
@@ -329,16 +321,16 @@ internal sealed class BundleFile : IDisposable
         long DataOffset,
         uint Size,
         uint CompressedSize,
-        CompressionType Compression)
+        BundleCompression Compression)
     {
         public static Block Read(
             ref BigEndianReader reader, BundleHeader header, long nextFileOffset, long uncompressedOffset)
         {
             uint size = reader.UInt32();
             uint compressedSize = reader.UInt32();
-            CompressionType type = (CompressionType)(reader.UInt16() & 0x3F);
-            if (type is not (CompressionType.NONE or CompressionType.LZMA
-                             or CompressionType.LZ4 or CompressionType.LZ4_HC))
+            BundleCompression type = (BundleCompression)(reader.UInt16() & 0x3F);
+            if (type is not (BundleCompression.NONE or BundleCompression.LZMA
+                             or BundleCompression.LZ4 or BundleCompression.LZ4_HC))
             {
                 throw new InvalidDataException($"unsupported block compression {(int)type}");
             }
@@ -354,13 +346,13 @@ internal sealed class BundleFile : IDisposable
     /// <param name="Offset">
     /// Where the entry starts in the bundle's data.
     /// </param>
-    private sealed record Entry(string Name, long Offset, long Size, uint Flags)
+    private sealed record Entry(string Name, long Offset, long Size, BundleEntryFlags Flags)
     {
         public static Entry Read(ref BigEndianReader reader, long uncompressed)
         {
             long offset = reader.Int64();
             long size = reader.Int64();
-            uint flags = reader.UInt32();
+            BundleEntryFlags flags = (BundleEntryFlags)reader.UInt32();
             string name = reader.String();
             if (offset < 0 || size < 0 || offset > uncompressed - size)
                 throw new InvalidDataException($"entry {name} lies outside the data");

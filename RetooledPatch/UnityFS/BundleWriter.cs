@@ -30,7 +30,7 @@ internal static class BundleWriter
         // The entries' data is stored one after another, in the order of the
         // directory.
         List<string> files = [];
-        List<(string Name, long Offset, long Size, uint Flags)> directory = [];
+        List<(string Name, long Offset, long Size, BundleEntryFlags Flags)> directory = [];
         long offset = 0;
         foreach (BundleEntry entry in layout.Entries)
         {
@@ -54,9 +54,9 @@ internal static class BundleWriter
         byte[] infoCompressed = new byte[LZ4Codec.MaximumOutputSize(info.Length)];
         int infoLength = Codec.CompressLz4(info, infoCompressed, true);
 
-        ArchiveFlags flags = (ArchiveFlags)layout.Flags
-                           | ArchiveFlags.BLOCKS_AND_DIRECTORY_COMBINED
-                           | (ArchiveFlags)CompressionType.LZ4_HC;
+        BundleFlags flags = layout.Flags
+                          | BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED
+                          | (BundleFlags)BundleCompression.LZ4_HC;
 
         using FileStream file = new(
             path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20);
@@ -68,7 +68,7 @@ internal static class BundleWriter
                         + Utf8Size(layout.EngineVersion) + 8 + 4 + 4 + 4;
         long infoOffset = layout.Version >= 7 ? Align16(headerSize) : headerSize;
         long dataOffset = infoOffset + infoLength;
-        if (flags.HasFlag(ArchiveFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
+        if (flags.HasFlag(BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
             dataOffset = Align16(dataOffset);
 
         writer.Bytes("UnityFS\0"u8);
@@ -98,7 +98,7 @@ internal static class BundleWriter
     private static List<BlockRecord> CompressLz4(
         List<string> files, bool hc, bool aligned, Stream output)
     {
-        CompressionType type = hc ? CompressionType.LZ4_HC : CompressionType.LZ4;
+        BundleCompression type = hc ? BundleCompression.LZ4_HC : BundleCompression.LZ4;
         List<BlockRecord> blocks = [];
         int window = Environment.ProcessorCount * 4;
         TransformBlock<LZ4Block, LZ4Block> compressor = new(
@@ -130,7 +130,7 @@ internal static class BundleWriter
                 ? block.Compressed.AsSpan(0, block.CompressedLength)
                 : block.Data.AsSpan(0, block.Length);
 
-            CompressionType storedType = smaller ? type : CompressionType.NONE;
+            BundleCompression storedType = smaller ? type : BundleCompression.NONE;
             blocks.Add(new BlockRecord(
                 (uint)block.Length, (uint)stored.Length, (ushort)storedType, output.Position));
             output.Write(stored);
@@ -203,13 +203,13 @@ internal static class BundleWriter
         using ConcatenatedFiles input = new(files);
         Codec.CompressLzma(input, output);
 
-        ushort flags = (ushort)((ushort)CompressionType.LZMA | STREAMED);
+        ushort flags = (ushort)((ushort)BundleCompression.LZMA | STREAMED);
         return [new BlockRecord((uint)size, (uint)output.Length, flags, 0)];
     }
 
     private static byte[] InfoBytes(
         List<BlockRecord> blocks,
-        List<(string Name, long Offset, long Size, uint Flags)> directory,
+        List<(string Name, long Offset, long Size, BundleEntryFlags Flags)> directory,
         bool aligned)
     {
         using MemoryStream buffer = new();
@@ -228,11 +228,11 @@ internal static class BundleWriter
         }
 
         writer.Int32(directory.Count);
-        foreach ((string name, long offset, long size, uint flags) in directory)
+        foreach ((string name, long offset, long size, BundleEntryFlags flags) in directory)
         {
             writer.Int64(offset);
             writer.Int64(size);
-            writer.UInt32(flags);
+            writer.UInt32((uint)flags);
             writer.String(name);
         }
 
