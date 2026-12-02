@@ -8,7 +8,7 @@ namespace KSP.Retooled.Patch.Cli.Commands;
             Description = "Reports which source the install matches, and whether the patch can be applied to it. "
                         + "This command doesn't change any files. It exits with 0 if the patch can be applied, "
                         + "and with 1 if it can't.")]
-public sealed class CheckCliCommand
+public sealed class CheckCliCommand : ICliRunWithReturn
 {
     [CliOption(Name = "--install", HelpName = "ksp-dir", Description = "The KSP install to check.", ValidationRules = CliValidationRules.ExistingDirectory)]
     public required DirectoryInfo Install { get; set; }

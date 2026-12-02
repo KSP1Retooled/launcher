@@ -7,7 +7,7 @@ namespace KSP.Retooled.Patch.Cli.Commands;
 [CliCommand(Name = "build", Parent = typeof(RootCliCommand),
             Description = "Builds one patch file that turns each --source install into the --target build. "
                         + "The command also writes a report next to the patch file, named <file>.report.txt.")]
-public sealed class BuildCliCommand
+public sealed class BuildCliCommand : ICliRunWithReturn
 {
     [CliOption(Name = "--source", HelpName = "[name=]dirs", Required = true,
                Description = "A stock install that the patch should accept. Repeat --source once for each install. If one install is split " +

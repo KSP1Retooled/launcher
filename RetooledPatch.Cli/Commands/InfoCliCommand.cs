@@ -7,7 +7,7 @@ namespace KSP.Retooled.Patch.Cli.Commands;
 [CliCommand(Name = "info", Parent = typeof(RootCliCommand),
             Description = "Shows what a patch file contains: the platform, the source installs that it accepts, "
                         + "the files that it copies unchanged, its compressed sections, and its DLC components.")]
-public sealed class InfoCliCommand
+public sealed class InfoCliCommand : ICliRunWithReturn
 {
     [CliOption(Name = "--patch", HelpName = "file", Description = "The patch file to describe.", ValidationRules = CliValidationRules.ExistingFile)]
     public required FileInfo Patch { get; set; }

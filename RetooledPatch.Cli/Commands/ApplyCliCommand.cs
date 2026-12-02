@@ -8,7 +8,7 @@ namespace KSP.Retooled.Patch.Cli.Commands;
 [CliCommand(Name = "apply", Parent = typeof(RootCliCommand), RequiredGroups = ["mode"],
             Description = "Patches a stock install so that it becomes KSP Retooled. You must pass either --out or --in-place, "
                         + "but not both. In either case, the command only patches a DLC if that DLC is installed.")]
-public sealed class ApplyCliCommand
+public sealed class ApplyCliCommand : ICliRun
 {
     [CliOption(Name = "--install", HelpName = "ksp-dir", Description = "The stock KSP install to patch.", ValidationRules = CliValidationRules.ExistingDirectory)]
     public required DirectoryInfo Install { get; set; }
