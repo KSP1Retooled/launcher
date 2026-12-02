@@ -546,7 +546,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task UninstallAsync()
     {
         if (!await this.dialogs.ConfirmAsync("Uninstall KSP Retooled",
-                                             "This restores the stock KSP files. Your saves are kept, but saves made with Retooled do not load in stock KSP.",
+                                             "This restores the stock KSP files. Your saves will be kept and will be compatible with the stock version of the game.",
                                              "Uninstall"))
         {
             return;
