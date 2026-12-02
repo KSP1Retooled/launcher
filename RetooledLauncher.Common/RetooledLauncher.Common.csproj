@@ -8,7 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="FastEnum" Version="2.0.8" />
+      <PackageReference Include="FastEnum" Version="2.1.0" />
       <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
       <PackageReference Include="JetBrains.ExternalAnnotations" Version="10.2.172" />
     </ItemGroup>
