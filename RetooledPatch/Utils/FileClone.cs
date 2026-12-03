@@ -14,27 +14,16 @@ internal static class FileClone
         File.Copy(source, destination);
     }
 
-    // TODO: Replace this with File.CreateHardLink when we update to .NET 11
     public static bool TryHardLink(string source, string destination)
     {
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                return CreateHardLink(destination, source, nint.Zero);
-            }
-
-            return link(source, destination) is 0;
+            File.CreateHardLink(Path.GetFullPath(destination), Path.GetFullPath(source));
+            return true;
         }
         catch (EntryPointNotFoundException) { }
         catch (DllNotFoundException) { }
 
         return false;
     }
-
-    [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool CreateHardLink(string fileName, string existingFileName, nint securityAttributes);
-
-    [DllImport("libc", SetLastError = true)]
-    private static extern int link(string existing, string link);
 }

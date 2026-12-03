@@ -6,6 +6,7 @@
         <entry key="RetooledLauncher/App.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
         <entry key="RetooledLauncher/MainWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
         <entry key="RetooledLauncher/SettingsWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
+        <entry key="RetooledLauncher/Views/MainWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
       </map>
     </option>
   </component>

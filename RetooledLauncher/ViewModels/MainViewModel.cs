@@ -203,7 +203,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasReleases => this.Releases.Count > 0;
 
-    public string Notes => this.SelectedRelease?.Release.Notes is { Length: > 0 } notes ? ReleaseNotes.LinkUrls(notes) : string.Empty;
+    public string Notes => this.SelectedRelease?.Release.Notes is { Length: > 0 } notes ? notes : string.Empty;
 
     private bool CanInstall => !this.IsBusy
                             && this.SelectedRelease is { HasBuild: true }
