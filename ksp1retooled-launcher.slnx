@@ -1,7 +1,30 @@
 <Solution>
     <Project Path="RetooledLauncher/RetooledLauncher.csproj" />
+    <Folder Name="/GitHub/">
+        <File Path=".github/release-notes-header.md" />
+    </Folder>
+    <Folder Name="/GitHub/Actions/" />
+    <Folder Name="/GitHub/Actions/Pack/">
+        <File Path=".github/actions/pack/action.yml" />
+    </Folder>
+    <Folder Name="/GitHub/Scripts/">
+        <File Path=".github/scripts/gitcode-mirror.sh" />
+        <File Path=".github/scripts/gitcode-sync.sh" />
+    </Folder>
+    <Folder Name="/GitHub/Workflows/">
+        <File Path=".github/workflows/ci.yml" />
+        <File Path=".github/workflows/gitcode-mirror.yml" />
+        <File Path=".github/workflows/installers.yml" />
+        <File Path=".github/workflows/publish.yml" />
+    </Folder>
     <Folder Name="/Solution Files/">
         <File Path=".editorconfig" />
+        <File Path=".gitignore" />
+        <File Path="CONTRIBUTING.md" />
+        <File Path="ksp1retooled-launcher.sln.DotSettings" />
+        <File Path="LICENSE" />
+        <File Path="README.md" />
+        <File Path="THIRD_PARTY_NOTICES.md" />
     </Folder>
     <Project Path="RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
     <Project Path="RetooledLauncher.Core/RetooledLauncher.Core.csproj" />

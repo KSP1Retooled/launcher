@@ -22,7 +22,7 @@ Looking to uninstall? Also documented on [the release page][releases].
 | [`RetooledPatch.Cli`](RetooledPatch.Cli/README.md) | The `retooled-patch` CLI |
 
 ## Building
-You'll need the .NET 10 SDK, but otherwise building is just
+You'll need the .NET 11 SDK, but otherwise building is just
 ```sh
 dotnet build
 ```

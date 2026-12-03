@@ -25,13 +25,13 @@ jobs:
       # Not VERSION: MSBuild reads environment variables as properties, and "v1.2.0" is not a valid package version.
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - run: dotnet test RetooledPatch.Tests --configuration Release
 
@@ -63,7 +63,7 @@ jobs:
           esac
 
       # The temporary key lasts an hour, so request it right before the push.
-      - uses: NuGet/login@v1
+      - uses: NuGet/login@v1.2.0
         id: login
         with:
           user: ${{ secrets.NUGET_USER }}
@@ -100,7 +100,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
           sparse-checkout: .github/release-notes-header.md

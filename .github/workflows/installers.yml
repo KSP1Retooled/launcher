@@ -36,7 +36,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -132,7 +132,7 @@ jobs:
           if (-not $app) { throw "the launcher from the portable zip is not running" }
           Stop-Process -InputObject $app
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-windows-x64
           if-no-files-found: error
@@ -147,7 +147,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -167,7 +167,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 timeout 15 xvfb-run --auto-servernum installers/*.AppImage || status=$?
           [ "$status" -eq 124 ] || { echo "the launcher exited with $status"; exit 1; }
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-linux-x64
           if-no-files-found: error
@@ -188,7 +188,7 @@ jobs:
           - { os: macos-latest, rid: osx-arm64, channel: macos-arm64 }
           - { os: macos-15-intel, rid: osx-x64, channel: macos-x64 }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -466,7 +466,7 @@ jobs:
           KEYCHAIN: ${{ steps.signing.outputs.keychain }}
         run: security delete-keychain "$KEYCHAIN"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-${{ matrix.channel }}
           if-no-files-found: error
@@ -486,7 +486,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: installer-*
           merge-multiple: true
