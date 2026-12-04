@@ -28,6 +28,7 @@
     </Folder>
     <Project Path="RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
     <Project Path="RetooledLauncher.Core/RetooledLauncher.Core.csproj" />
+    <Project Path="RetooledLauncher.Services/RetooledLauncher.Services.csproj" />
     <Project Path="RetooledLauncher.Tests/RetooledLauncher.Tests.csproj" />
     <Project Path="RetooledPatch/RetooledPatch.csproj" />
     <Project Path="RetooledPatch.Cli/RetooledPatch.Cli.csproj" />
