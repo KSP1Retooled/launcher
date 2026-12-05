@@ -19,8 +19,7 @@ internal static class FileClone
             File.CreateHardLink(Path.GetFullPath(destination), Path.GetFullPath(source));
             return true;
         }
-        catch (EntryPointNotFoundException) { }
-        catch (DllNotFoundException) { }
+        catch { }
 
         return false;
     }
