@@ -30,6 +30,12 @@ public sealed class App : Application
                                                                        .UseAutoLinks()
                                                                        .Build();
 
+        if (Design.IsDesignMode)
+        {
+            base.OnFrameworkInitializationCompleted();
+            return;
+        }
+
         ServiceCollection services = new();
         services.AddRetooledServices()
                 .AddTransient<MainViewModel>()
