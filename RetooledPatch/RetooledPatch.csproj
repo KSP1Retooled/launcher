@@ -22,8 +22,22 @@
         <InternalsVisibleTo Include="RetooledPatch.Tests"/>
     </ItemGroup>
 
+    <PropertyGroup>
+        <TargetsForTfmSpecificBuildOutput>
+            $(TargetsForTfmSpecificBuildOutput);IncludeProjectReferences
+        </TargetsForTfmSpecificBuildOutput>
+    </PropertyGroup>
+
     <ItemGroup>
-      <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" />
+      <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" PrivateAssets="all" />
     </ItemGroup>
+
+    <Target Name="IncludeProjectReferences" DependsOnTargets="ResolveReferences">
+        <ItemGroup>
+            <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference'">
+                <TargetPath>%(ReferenceCopyLocalPaths.DestinationSubPath)</TargetPath>
+            </BuildOutputInPackage>
+        </ItemGroup>
+    </Target>
 
 </Project>
