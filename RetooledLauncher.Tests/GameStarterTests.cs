@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using KSP.Retooled.Launcher.Common;
-using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Launcher.Utils;
 using Xunit;
 

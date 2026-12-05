@@ -2,10 +2,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using HanumanInstitute.MvvmDialogs;
+using HanumanInstitute.MvvmDialogs.Avalonia;
+using HanumanInstitute.MvvmDialogs.Avalonia.MessageBox;
 using KSP.Retooled.Launcher.App.MarkView;
+using KSP.Retooled.Launcher.App.Resolvers;
+using KSP.Retooled.Launcher.App.Services;
 using KSP.Retooled.Launcher.App.ViewModels;
-using KSP.Retooled.Launcher.App.Views;
+using KSP.Retooled.Launcher.Services;
 using Markdig;
 using MarkView.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,37 +32,39 @@ public sealed class App : Application
                                                                        .UseAutoLinks()
                                                                        .Build();
 
-        // TODO: fix the shitty setup that forces us to create this manually
-        MainWindow mainWindow = new();
-
         ServiceCollection services = new();
         services.AddRetooledServices()
                 .AddTransient<MainViewModel>()
                 .AddTransient<SettingsViewModel>()
-                .AddSingleton<IDialogs>(mainWindow);
+                .AddSingleton<IWebLauncherService, AvaloniaWebLauncherService>()
+                .AddSingleton<IDialogService>(provider =>
+                 {
+                     IViewLocator viewLocator = new RetooledViewLocator();
+                     IDialogFactory dialogFactory = new DialogFactory().AddMessageBox();
+                     DialogManager dialogManager = new(viewLocator, dialogFactory);
+                     return new DialogService(dialogManager, provider.GetService);
+                 });
 
         Ioc.Default.ConfigureServices(services.BuildServiceProvider());
 
-        if (this.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            MainViewModel viewModel = Ioc.Default.GetRequiredService<MainViewModel>();
-            desktop.MainWindow = mainWindow;
-            desktop.MainWindow.DataContext = viewModel;
-            desktop.MainWindow.Opened += async (_, _) => await viewModel.StartAsync();
-        }
+        IDialogService dialogService = Ioc.Default.GetRequiredService<IDialogService>();
+        dialogService.Show(null, dialogService.CreateViewModel<MainViewModel>());
 
         base.OnFrameworkInitializationCompleted();
     }
 
     /// <summary>
-    /// Gets the current top level application
+    /// Gets the current application TopLevel
     /// </summary>
     /// <returns>Top level app</returns>
     /// <exception cref="InvalidOperationException">If the application lifetime does not allow getting a top level</exception>
-    public static TopLevel GetTopLevel() => Current!.ApplicationLifetime switch
+    internal static TopLevel? GetTopLevel()
     {
-        IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow!,
-        ISingleViewApplicationLifetime viewApp          => TopLevel.GetTopLevel(viewApp.MainView) ?? throw new InvalidOperationException("Unable to correctly get TopLevel from current lifetime"),
-        _                                               => throw new InvalidOperationException("Current application lifetime does not support getting TopLevel")
-    };
+        return Current?.ApplicationLifetime switch
+        {
+            IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
+            ISingleViewApplicationLifetime viewApp          => TopLevel.GetTopLevel(viewApp.MainView),
+            _                                               => throw new InvalidOperationException("Current application lifetime does not support getting the TopLevel")
+        };
+    }
 }

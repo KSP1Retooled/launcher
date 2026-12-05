@@ -30,8 +30,8 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
-            <Button Content="Save" IsDefault="True" Classes="accent" Click="OnSave" />
+            <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}" />
+            <Button Content="Save" IsDefault="True" Classes="accent" Command="{Binding SaveCommand}" />
         </StackPanel>
     </StackPanel>
 </Window>

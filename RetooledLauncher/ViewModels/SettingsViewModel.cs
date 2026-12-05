@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using KSP.Retooled.Launcher.App.Mirrors;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
@@ -9,11 +10,14 @@ namespace KSP.Retooled.Launcher.App.ViewModels;
 /// The settings window's working copy of <see cref="LauncherSettings"/>: nothing changes until the user saves, when
 /// <see cref="ApplyTo"/> copies it back.
 /// </summary>
-public sealed partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : DialogViewModelBase
 {
-    public SettingsViewModel(LauncherSettings settings)
+    /// <inheritdoc />
+    public override bool? DialogResult { get; protected set; }
+
+    public void LoadSettings(LauncherSettings settings)
     {
-        this.SelectedMirror = this.Mirrors.First(m => m.Value == settings.PreferredMirror);
+        this.SelectedMirror = Mirrors.First(m => m.Value == settings.PreferredMirror);
         this.LaunchArguments = settings.LaunchArguments ?? string.Empty;
     }
 
@@ -21,19 +25,19 @@ public sealed partial class SettingsViewModel : ObservableObject
                                                      + "around an argument that contains a space.";
 
     [ObservableProperty]
-    public partial string LaunchArguments { get; set; }
+    public partial string LaunchArguments { get; set; } = string.Empty;
 
     public static string MirrorDescription => $"Where releases of the {LauncherInfo.DEFAULT_REPOSITORY} channels are downloaded from. If it cannot be "
                                             + "reached, the launcher tries the other.";
 
-    public IReadOnlyList<MirrorOption> Mirrors { get; } =
+    public static IReadOnlyList<MirrorOption> Mirrors { get; } =
     [
         new(ReleaseMirror.GIT_HUB, $"GitHub (github.com/{LauncherInfo.DEFAULT_REPOSITORY})"),
         new(ReleaseMirror.GIT_CODE, $"GitCode (gitcode.com/{LauncherInfo.DEFAULT_MIRROR})")
     ];
 
     [ObservableProperty]
-    public partial MirrorOption SelectedMirror { get; set; }
+    public partial MirrorOption SelectedMirror { get; set; } = Mirrors[0];
 
     /// <summary>
     /// Copies the choices into <paramref name="settings"/>: true if any changed.
@@ -53,5 +57,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.PreferredMirror = this.SelectedMirror.Value;
         settings.LaunchArguments = arguments;
         return true;
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        this.DialogResult = true;
+        CloseDialog();
+    }
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        this.DialogResult = false;
+        CloseDialog();
     }
 }

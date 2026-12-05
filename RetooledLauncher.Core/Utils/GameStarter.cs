@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text;
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
-using KSP.Retooled.Launcher.Installs;
 
 namespace KSP.Retooled.Launcher.Utils;
 

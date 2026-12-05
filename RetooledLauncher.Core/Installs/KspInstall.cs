@@ -1,6 +1,5 @@
 using System.Security;
 using System.Text.Json;
-using FastEnumUtility;
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Patch.Models.Journal;
 

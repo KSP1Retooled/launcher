@@ -14,8 +14,7 @@ public static class ServiceCollectionExtensions
     {
         public IServiceCollection AddRetooledServices()
         {
-            serviceCollection.AddSingleton(LauncherSettings.Load());
-            return serviceCollection;
+            return serviceCollection.AddSingleton(LauncherSettings.Load());
         }
     }
 }
