@@ -6,7 +6,7 @@ namespace KSP.Retooled.Launcher.App.ViewModels;
 /// <summary>
 /// One row of the release list.
 /// </summary>
-public sealed class ReleaseItem(Release release, bool installed, bool latest, bool hasBuild)
+public sealed class ReleaseItemViewModel(Release release, bool installed, bool latest, bool hasBuild) : ViewModelBase
 {
     public Release Release { get; } = release;
 

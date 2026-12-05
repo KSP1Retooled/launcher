@@ -75,7 +75,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     public static string Title => $"KSP Retooled Launcher {LauncherInfo.Version}";
 
-    public ObservableCollection<ReleaseItem> Releases { get; } = [];
+    public ObservableCollection<ReleaseItemViewModel> Releases { get; } = [];
 
     public ObservableCollection<string> DetectedInstalls { get; } = [];
 
@@ -110,7 +110,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private partial InstallInfo? Install { get; set; }
 
     [ObservableProperty]
-    public partial ReleaseItem? SelectedRelease { get; set; }
+    public partial ReleaseItemViewModel? SelectedRelease { get; set; }
 
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
@@ -349,7 +349,7 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     // ReSharper disable once UnusedParameterInPartialMethod
-    partial void OnSelectedReleaseChanged(ReleaseItem? value) => Changed();
+    partial void OnSelectedReleaseChanged(ReleaseItemViewModel? value) => Changed();
 
     // ReSharper disable once UnusedParameterInPartialMethod
     partial void OnIsBusyChanged(bool value) => Changed();
@@ -459,10 +459,9 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(Idle))]
     private async Task AddChannelAsync()
     {
-        string? channel = await this.dialogService.PromptAsync("Add a release channel",
+        string? channel = await this.dialogService.PromptAsync(this, "Add a release channel",
                                                                "The GitHub repository whose releases to offer.",
-                                                               "Add",
-                                                               "owner/name");
+                                                               "Add", "owner/name");
 
         if (string.IsNullOrWhiteSpace(channel))
         {
@@ -691,7 +690,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.Releases.Clear();
         foreach (Release r in this.catalog.Visible(this.IncludePrereleases, installed))
         {
-            this.Releases.Add(new ReleaseItem(r, r.Tag == installed, r == latest, r.PatchFor(this.PatchPlatform) is not null));
+            this.Releases.Add(new ReleaseItemViewModel(r, r.Tag == installed, r == latest, r.PatchFor(this.PatchPlatform) is not null));
         }
 
         // keep the user's pick; otherwise offer the upgrade, else the installed release, else the newest

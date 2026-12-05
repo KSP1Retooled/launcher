@@ -4,24 +4,15 @@ using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.FileSystem;
 using HanumanInstitute.MvvmDialogs.FrameworkDialogs;
 using JetBrains.Annotations;
-using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Patch.Patcher;
 
 namespace RetooledLauncher.Services;
 
 [PublicAPI]
-public static class DialogServiceExtensions
+public static class DialogueServiceExtensions
 {
-    private static readonly ReadOnlyCollection<string> PlayerFileExtensions =
-    [
-        ..KspInstall.PlatformsOn(Platform.Current)
-                    .Where(p => p is not Platform.MACOS)
-                    .Select(p => Path.GetExtension(p.PlayerName))
-    ];
-
-    private static readonly ReadOnlyCollection<FileFilter> PlayerFileFilters = [new("KSP Player", PlayerFileExtensions)];
-
+    private static readonly ReadOnlyCollection<FileFilter> PlayerFileFilters = [new("KSP Player", KspInstall.PlayerFileExtensions)];
     private static readonly ReadOnlyCollection<FileFilter> PatchFileFilters = [new("KSP Retooled Patch", PatchFile.EXTENSION)];
 
     extension(IDialogService dialogService)
@@ -52,10 +43,7 @@ public static class DialogServiceExtensions
             });
         }
 
-        public Task<string?> PromptAsync(string title,
-                                               string message,
-                                               string accept,
-                                               string placeholder)
+        public Task<string?> PromptAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, string accept, string placeholder)
         {
             return Task.FromResult<string?>(string.Empty);
         }

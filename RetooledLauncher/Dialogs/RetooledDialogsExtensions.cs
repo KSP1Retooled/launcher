@@ -5,16 +5,16 @@ using KSP.Retooled.Launcher.Settings;
 
 namespace KSP.Retooled.Launcher.App.Dialogs;
 
-public static class DialogServiceExtensions
+public static class RetooledDialogsExtensions
 {
     extension(IDialogService dialogService)
     {
         public async Task<bool> ShowSettingsAsync(INotifyPropertyChanged ownerViewModel, LauncherSettings settings)
         {
-            SettingsViewModel viewModel = dialogService.CreateViewModel<SettingsViewModel>();
-            viewModel.LoadSettings(settings);
-            bool? result = await dialogService.ShowDialogAsync(ownerViewModel, viewModel);
-            return result is true && viewModel.ApplyTo(settings);
+            SettingsViewModel settingsViewModel = dialogService.CreateViewModel<SettingsViewModel>();
+            settingsViewModel.LoadSettings(settings);
+            bool? result = await dialogService.ShowDialogAsync(ownerViewModel, settingsViewModel);
+            return result is true && settingsViewModel.ApplyTo(settings);
         }
     }
 }

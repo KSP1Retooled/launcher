@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Security;
 using System.Text.Json;
 using KSP.Retooled.Launcher.Common;
@@ -8,6 +9,15 @@ namespace KSP.Retooled.Launcher.Installs;
 public static class KspInstall
 {
     private const string MARKER_FILE = InstallJournal.DIRECTORY + "/launcher.json";
+
+    public static ReadOnlyCollection<string> PlayerFileNames { get; } =
+    [
+        ..KspInstall.PlatformsOn(Platform.Current)
+                    .Where(p => p is not Platform.MACOS)
+                    .Select(p => p.PlayerName)
+    ];
+
+    public static ReadOnlyCollection<string> PlayerFileExtensions { get; } = [..PlayerFileNames.Select(Path.GetExtension)!];
 
     /// <summary>
     /// Platforms with <paramref name="host"/> moved to the front. If a folder has game executables for

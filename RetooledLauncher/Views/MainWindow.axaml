@@ -190,7 +190,7 @@
                 CornerRadius="4"
                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
                 <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="viewModels:ReleaseItem">
+                    <DataTemplate x:DataType="viewModels:ReleaseItemViewModel">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
