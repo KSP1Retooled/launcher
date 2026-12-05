@@ -25,15 +25,7 @@ namespace KSP.Retooled.Launcher.App.ViewModels;
 
 public sealed partial class MainViewModel : ViewModelBase
 {
-    // Executables names only, macOS has a folder instead
-    private static readonly ReadOnlyCollection<string> Executables =
-    [
-        ..KspInstall.PlatformsOn(Platform.Current)
-                    .Where(p => p is not Platform.MACOS)
-                    .Select(p => p.PlayerName)
-    ];
-
-    private static readonly string ExecutableNames = string.Join(" or ", Executables);
+    private static readonly string ExecutableNames = string.Join(" or ", KspInstall.PlayerFileNames);
 
     private readonly IWebLauncherService webLauncherService;
     private readonly IDialogService dialogService;
@@ -497,34 +489,28 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanInstall))]
     private async Task InstallSelectedAsync()
     {
-        if (this.SelectedRelease is null)
-        {
-            return;
-        }
+        if (this.SelectedRelease is null) return;
 
         Release release = this.SelectedRelease.Release;
         InstallAction action = this.catalog.ActionFor(release, this.InstalledTag, this.InstalledSha256);
-        if (
-            release.Prerelease
-         && !await this.dialogService.ConfirmAsync(this, "Pre-release",
-                                                   $"""
-                                                    {release.Tag} is a pre-release and may be unstable. Your saves folder is copied to saves-backup before it is installed.
-                                                    Do you wish to install it anyway?
-                                                    """))
+        if (release.Prerelease)
         {
-            return;
+            DialogResult result = await this.dialogService.ConfirmAsync(this, "Pre-release",
+                                                                        $"""
+                                                                         {release.Tag} is a pre-release and may be unstable. Your saves folder is copied to saves-backup before it is installed.
+                                                                         Do you wish to install it anyway?
+                                                                         """);
+            if (result is not DialogResult.CONFIRM) return;
         }
 
-        if (
-            action == InstallAction.DOWNGRADE
-         && !await this.dialogService.ConfirmAsync(this, "Downgrade",
-                                                   $"""
-                                                    Saves made with {this.Install?.Release?.Tag} may not load in {release.Tag}. Your saves folder is copied to saves-backup first.
-                                                    Would you like to downgrade?
-                                                    """)
-        )
+        if (action is InstallAction.DOWNGRADE)
         {
-            return;
+            DialogResult result = await this.dialogService.ConfirmAsync(this, "Downgrade",
+                                                                        $"""
+                                                                         Saves made with {this.Install?.Release?.Tag} may not load in {release.Tag}. Your saves folder is copied to saves-backup first.
+                                                                         Would you like to downgrade?
+                                                                         """);
+            if (result is not DialogResult.CONFIRM) return;
         }
 
         await RunAsync(this.ActionLabel, (service, progress, cancellationToken) =>
@@ -547,14 +533,12 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanUninstall))]
     private async Task UninstallAsync()
     {
-        if (!await this.dialogService.ConfirmAsync(this, "Uninstall KSP Retooled",
-                                                   """
-                                                   This restores the stock KSP files. Your saves will be kept and will be compatible with the stock version of the game.
-                                                   Proceed with the uninstallation?
-                                                   """))
-        {
-            return;
-        }
+        DialogResult result = await this.dialogService.ConfirmAsync(this, "Uninstall KSP Retooled",
+                                                                    """
+                                                                    This restores the stock KSP files. Your saves will be kept and will be compatible with the stock version of the game.
+                                                                    Proceed with the uninstallation?
+                                                                    """);
+        if (result is not DialogResult.CONFIRM) return;
 
         await RunAsync("Uninstalling", (service, progress, _) => service.UninstallAsync(this.InstallPath, progress));
     }
@@ -617,11 +601,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.DownloadedLauncher = null;
     }
 
-    private async Task RunAsync(string what,
-                                Func<LauncherService,
-                                    IProgress<LauncherProgress>,
-                                    CancellationToken,
-                                    Task<InstallInfo>> work)
+    private async Task RunAsync(string what, Func<LauncherService, IProgress<LauncherProgress>, CancellationToken, Task<InstallInfo>> work)
     {
         this.IsBusy                = true;
         this.cancel                = new CancellationTokenSource();
@@ -759,9 +739,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         IDialogStorageFile? file = await this.dialogService.PickPlayerAsync(this, $"Select {ExecutableNames} in your KSP 1.12.5 folder");
-        if (file is null) return null;
-
-        return Executables.Contains(file.Name) ? Path.GetDirectoryName(file.LocalPath) : null;
+        return Path.GetDirectoryName(file?.LocalPath);
     }
 
     /// <summary>

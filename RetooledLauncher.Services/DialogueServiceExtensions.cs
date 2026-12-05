@@ -9,11 +9,18 @@ using KSP.Retooled.Patch.Patcher;
 
 namespace RetooledLauncher.Services;
 
+public enum DialogResult
+{
+    CONFIRM,
+    REFUSE,
+    CANCEL
+}
+
 [PublicAPI]
 public static class DialogueServiceExtensions
 {
     private static readonly ReadOnlyCollection<FileFilter> PlayerFileFilters = [new("KSP Player", KspInstall.PlayerFileExtensions)];
-    private static readonly ReadOnlyCollection<FileFilter> PatchFileFilters = [new("KSP Retooled Patch", PatchFile.EXTENSION)];
+    private static readonly ReadOnlyCollection<FileFilter> PatchFileFilters  = [new("KSP Retooled Patch", PatchFile.EXTENSION)];
 
     extension(IDialogService dialogService)
     {
@@ -27,11 +34,13 @@ public static class DialogueServiceExtensions
 
         public async Task<IDialogStorageFile?> PickPlayerAsync(INotifyPropertyChanged? ownerViewModel, string title)
         {
-            return await dialogService.ShowOpenFileDialogAsync(ownerViewModel, new OpenFileDialogSettings
+            IDialogStorageFile? playerFile = await dialogService.ShowOpenFileDialogAsync(ownerViewModel, new OpenFileDialogSettings
             {
                 Title = title,
                 Filters = PlayerFileFilters
             });
+
+            return KspInstall.PlayerFileNames.Contains(playerFile?.Name!) ? playerFile : null;
         }
 
         public async Task<IDialogStorageFile?> PickPatchFileAsync(INotifyPropertyChanged? ownerViewModel, string title)
@@ -48,10 +57,14 @@ public static class DialogueServiceExtensions
             return Task.FromResult<string?>(string.Empty);
         }
 
-        public async Task<bool> ConfirmAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, MessageBoxButton button = MessageBoxButton.YesNo)
+        public async Task<DialogResult> ConfirmAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, MessageBoxButton button = MessageBoxButton.YesNo)
         {
-            bool? result = await dialogService.ShowMessageBoxAsync(ownerViewModel, message, title, button);
-            return result is true;
+            return await dialogService.ShowMessageBoxAsync(ownerViewModel, message, title, button) switch
+            {
+                true  => DialogResult.CONFIRM,
+                false => DialogResult.REFUSE,
+                null  => DialogResult.CANCEL
+            };
         }
 
         public async Task AlertAsync(INotifyPropertyChanged? ownerViewModel, string title, string message)
