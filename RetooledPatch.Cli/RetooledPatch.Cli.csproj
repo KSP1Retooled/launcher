@@ -20,6 +20,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../RetooledPatch/RetooledPatch.csproj"/>
+        <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" />
         <InternalsVisibleTo Include="RetooledPatch.Tests" />
     </ItemGroup>
 

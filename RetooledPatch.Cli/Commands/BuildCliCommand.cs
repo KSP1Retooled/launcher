@@ -38,11 +38,11 @@ public sealed class BuildCliCommand : ICliRunWithReturn
                Description = "Paths to leave out of the target only. These use the same patterns as --exclude.")]
     public string[] TargetExcludes { get; set; } = [];
 
-    [CliOption(Name = "--copy", HelpName = "path", Required = false, ValidationRules = CliValidationRules.ExistingFileOrDirectory,
+    [CliOption(Name = "--copy", HelpName = "path", Required = false,
                Description = "Files or directories that the patch doesn't contain. Each one must be an exact path, not a pattern. When someone " +
                              "applies the patch with --out, the command copies these paths unchanged from their install. To give more than one " +
                              "path, repeat the option or separate the paths with commas.")]
-    public FileSystemInfo[] CopiedPaths { get; set; } = [];
+    public string[] CopiedPaths { get; set; } = [];
 
     [CliOption(Name = "--jobs", HelpName = "n",
                Description = "How many worker threads to use. By default there is one per CPU core, or fewer if the machine doesn't have " +
@@ -80,7 +80,7 @@ public sealed class BuildCliCommand : ICliRunWithReturn
             Window         = this.Window,
             Excludes       = SplitCommas(this.Excludes),
             TargetExcludes = SplitCommas(this.TargetExcludes),
-            CopiedPaths    = SplitCommas(this.CopiedPaths.Select(p => p.FullName)),
+            CopiedPaths    = SplitCommas(this.CopiedPaths),
             Log            = Console.Out
         });
 
