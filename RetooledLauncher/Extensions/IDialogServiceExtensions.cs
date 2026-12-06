@@ -1,5 +1,4 @@
 ﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
 using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.FileSystem;
 using HanumanInstitute.MvvmDialogs.FrameworkDialogs;
@@ -24,7 +23,7 @@ public static class IDialogServiceExtensions
 
     extension(IDialogService dialogService)
     {
-        public async Task<IDialogStorageFolder?> PickFolderAsync(INotifyPropertyChanged? ownerViewModel, string title)
+        public async Task<IDialogStorageFolder?> PickFolderAsync(ViewModelBase? ownerViewModel, string title)
         {
             return await dialogService.ShowOpenFolderDialogAsync(ownerViewModel, new OpenFolderDialogSettings
             {
@@ -32,7 +31,7 @@ public static class IDialogServiceExtensions
             });
         }
 
-        public async Task<IDialogStorageFile?> PickPlayerAsync(INotifyPropertyChanged? ownerViewModel, string title)
+        public async Task<IDialogStorageFile?> PickPlayerAsync(ViewModelBase? ownerViewModel, string title)
         {
             IDialogStorageFile? playerFile = await dialogService.ShowOpenFileDialogAsync(ownerViewModel, new OpenFileDialogSettings
             {
@@ -47,7 +46,7 @@ public static class IDialogServiceExtensions
             return null;
         }
 
-        public async Task<IDialogStorageFile?> PickPatchFileAsync(INotifyPropertyChanged? ownerViewModel, string title)
+        public async Task<IDialogStorageFile?> PickPatchFileAsync(ViewModelBase? ownerViewModel, string title)
         {
             return await dialogService.ShowOpenFileDialogAsync(ownerViewModel, new OpenFileDialogSettings
             {
@@ -56,7 +55,7 @@ public static class IDialogServiceExtensions
             });
         }
 
-        public async Task<DialogResult> ConfirmAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, MessageBoxButton button = MessageBoxButton.YesNo)
+        public async Task<DialogResult> ConfirmAsync(ViewModelBase? ownerViewModel, string title, string message, MessageBoxButton button = MessageBoxButton.YesNo)
         {
             return await dialogService.ShowMessageBoxAsync(ownerViewModel, message, title, button) switch
             {
@@ -66,12 +65,12 @@ public static class IDialogServiceExtensions
             };
         }
 
-        public async Task AlertAsync(INotifyPropertyChanged? ownerViewModel, string title, string message)
+        public async Task AlertAsync(ViewModelBase? ownerViewModel, string title, string message)
         {
             await dialogService.ShowMessageBoxAsync(ownerViewModel, message, title, icon: MessageBoxImage.Exclamation);
         }
 
-        public async Task<bool> ShowSettingsAsync(INotifyPropertyChanged ownerViewModel, LauncherSettings settings)
+        public async Task<bool> ShowSettingsAsync(ViewModelBase ownerViewModel, LauncherSettings settings)
         {
             SettingsViewModel settingsViewModel = dialogService.CreateViewModel<SettingsViewModel>();
             settingsViewModel.LoadSettings(settings);
@@ -79,12 +78,12 @@ public static class IDialogServiceExtensions
             return result is true && settingsViewModel.ApplyTo(settings);
         }
 
-        public async Task<string?> PromptAsync(INotifyPropertyChanged ownerViewModel, string title, string message, string placeholder)
+        public async Task<string> PromptAsync(ViewModelBase ownerViewModel, string title, string message, string placeholder)
         {
             PromptViewModel promptViewModel = dialogService.CreateViewModel<PromptViewModel>();
             promptViewModel.SetData(title, message, placeholder);
             bool? result = await dialogService.ShowDialogAsync(ownerViewModel, promptViewModel);
-            return result is true ? promptViewModel.TextInput : null;
+            return result is true ? promptViewModel.TextInput : string.Empty;
         }
     }
 }

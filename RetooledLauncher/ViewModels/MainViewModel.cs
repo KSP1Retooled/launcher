@@ -450,14 +450,11 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(Idle))]
     private async Task AddChannelAsync()
     {
-        string? channel = await this.dialogService.PromptAsync(this, "Add a release channel",
-                                                               "The GitHub repository whose releases to offer.",
-                                                               "owner/name");
+        string channel = await this.dialogService.PromptAsync(this, "Add a release channel",
+                                                              "The GitHub repository whose releases to offer.",
+                                                              "owner/name");
 
-        if (string.IsNullOrWhiteSpace(channel))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(channel)) return;
 
         channel = channel.Trim();
         if (!GitHubReleaseSource.IsValidRepository(channel))
