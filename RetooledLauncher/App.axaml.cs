@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.Avalonia;
+using KSP.Retooled.Launcher.App.Extensions;
 using KSP.Retooled.Launcher.App.MarkView;
 using KSP.Retooled.Launcher.App.Resolvers;
 using KSP.Retooled.Launcher.App.Services;
@@ -25,21 +26,20 @@ public sealed class App : Application
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
-        MarkdownViewerDefaults.Extensions.Add(new DisableImagesExtension());
-        MarkdownViewerDefaults.Pipeline = new MarkdownPipelineBuilder().UseGitHubExtensions()
-                                                                       .UseAutoLinks()
-                                                                       .Build();
-
         if (Design.IsDesignMode)
         {
             base.OnFrameworkInitializationCompleted();
             return;
         }
 
+        MarkdownViewerDefaults.Extensions.Add(new DisableImagesExtension());
+        MarkdownViewerDefaults.Pipeline = new MarkdownPipelineBuilder().UseGitHubExtensions()
+                                                                       .UseAutoLinks()
+                                                                       .Build();
+
         ServiceCollection services = new();
         services.AddRetooledServices()
-                .AddTransient<MainViewModel>()
-                .AddTransient<SettingsViewModel>()
+                .AddRetooledViewModels()
                 .AddSingleton<IWebLauncherService, AvaloniaWebLauncherService>()
                 .AddSingleton<IDialogService>(provider =>
                  {

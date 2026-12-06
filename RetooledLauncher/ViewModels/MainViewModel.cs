@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.FileSystem;
-using KSP.Retooled.Launcher.App.Dialogs;
+using KSP.Retooled.Launcher.App.Extensions;
 using KSP.Retooled.Launcher.App.Updater;
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
@@ -453,7 +453,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         string? channel = await this.dialogService.PromptAsync(this, "Add a release channel",
                                                                "The GitHub repository whose releases to offer.",
-                                                               "Add", "owner/name");
+                                                               "owner/name");
 
         if (string.IsNullOrWhiteSpace(channel))
         {

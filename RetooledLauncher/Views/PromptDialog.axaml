@@ -1,0 +1,23 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="KSP.Retooled.Launcher.App.Views.PromptDialog"
+        x:DataType="PromptViewModel"
+        Title="{Binding Title}"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Design.DataContext>
+        <PromptViewModel/>
+    </Design.DataContext>
+
+    <StackPanel Margin="20" Spacing="16">
+        <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+        <TextBox PlaceholderText="{Binding Placeholder}" Text="{Binding TextInput}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="OK" IsDefault="True" Classes="accent" Command="{Binding ConfirmCommand}"/>
+            <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

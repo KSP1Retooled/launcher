@@ -14,13 +14,18 @@ public abstract class ViewModelBase : ObservableObject;
 public abstract class DialogViewModelBase : ViewModelBase, IModalDialogViewModel, ICloseable
 {
     /// <inheritdoc />
-    public abstract bool? DialogResult { get; protected set; }
+    public bool? DialogResult { get; private set; }
 
     /// <inheritdoc />
     public event EventHandler? RequestClose;
 
-    protected virtual void CloseDialog()
+    /// <summary>
+    /// Closes the dialog with the given result
+    /// </summary>
+    /// <param name="dialogResult">Dialog result to set</param>
+    protected void CloseDialog(bool? dialogResult)
     {
+        this.DialogResult = dialogResult;
         this.RequestClose?.Invoke(this, EventArgs.Empty);
     }
 }

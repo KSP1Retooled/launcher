@@ -17,7 +17,7 @@ public enum DialogResult
 }
 
 [PublicAPI]
-public static class DialogueServiceExtensions
+public static class IDialogueServiceExtensions
 {
     private static readonly ReadOnlyCollection<FileFilter> PlayerFileFilters = [new("KSP Player", KspInstall.PlayerFileExtensions)];
     private static readonly ReadOnlyCollection<FileFilter> PatchFileFilters  = [new("KSP Retooled Patch", PatchFile.EXTENSION)];
@@ -50,11 +50,6 @@ public static class DialogueServiceExtensions
                 Title = title,
                 Filters = PatchFileFilters
             });
-        }
-
-        public Task<string?> PromptAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, string accept, string placeholder)
-        {
-            return Task.FromResult<string?>(string.Empty);
         }
 
         public async Task<DialogResult> ConfirmAsync(INotifyPropertyChanged? ownerViewModel, string title, string message, MessageBoxButton button = MessageBoxButton.YesNo)

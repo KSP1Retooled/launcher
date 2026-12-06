@@ -14,5 +14,6 @@ public sealed class RetooledViewLocator : StrongViewLocator
     {
         Register<MainViewModel, MainWindow>();
         Register<SettingsViewModel, SettingsWindow>();
+        Register<PromptViewModel, PromptDialog>();
     }
 }

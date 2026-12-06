@@ -3,9 +3,9 @@ using HanumanInstitute.MvvmDialogs;
 using KSP.Retooled.Launcher.App.ViewModels;
 using KSP.Retooled.Launcher.Settings;
 
-namespace KSP.Retooled.Launcher.App.Dialogs;
+namespace KSP.Retooled.Launcher.App.Extensions;
 
-public static class RetooledDialogsExtensions
+public static class IDialogServiceExtensions
 {
     extension(IDialogService dialogService)
     {
@@ -15,6 +15,14 @@ public static class RetooledDialogsExtensions
             settingsViewModel.LoadSettings(settings);
             bool? result = await dialogService.ShowDialogAsync(ownerViewModel, settingsViewModel);
             return result is true && settingsViewModel.ApplyTo(settings);
+        }
+
+        public async Task<string?> PromptAsync(INotifyPropertyChanged ownerViewModel, string title, string message, string placeholder)
+        {
+            PromptViewModel promptViewModel = dialogService.CreateViewModel<PromptViewModel>();
+            promptViewModel.SetData(title, message, placeholder);
+            bool? result = await dialogService.ShowDialogAsync(ownerViewModel, promptViewModel);
+            return result is true ? promptViewModel.TextInput : null;
         }
     }
 }

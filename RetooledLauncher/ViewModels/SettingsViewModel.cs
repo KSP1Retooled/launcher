@@ -12,9 +12,6 @@ namespace KSP.Retooled.Launcher.App.ViewModels;
 /// </summary>
 public sealed partial class SettingsViewModel : DialogViewModelBase
 {
-    /// <inheritdoc />
-    public override bool? DialogResult { get; protected set; }
-
     public void LoadSettings(LauncherSettings settings)
     {
         this.SelectedMirror = Mirrors.First(m => m.Value == settings.PreferredMirror);
@@ -60,16 +57,8 @@ public sealed partial class SettingsViewModel : DialogViewModelBase
     }
 
     [RelayCommand]
-    private void Save()
-    {
-        this.DialogResult = true;
-        CloseDialog();
-    }
+    private void Save() => CloseDialog(true);
 
     [RelayCommand]
-    private void Cancel()
-    {
-        this.DialogResult = false;
-        CloseDialog();
-    }
+    private void Cancel() => CloseDialog(false);
 }

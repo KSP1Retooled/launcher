@@ -1,11 +1,16 @@
-<Application
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    x:Class="KSP.Retooled.Launcher.App.App"
-    Name="KSP Retooled Launcher"
-    RequestedThemeVariant="Default">
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="KSP.Retooled.Launcher.App.App"
+             Name="KSP Retooled Launcher"
+             RequestedThemeVariant="Default">
+
+    <Application.DataTemplates>
+        <RetooledViewLocator/>
+    </Application.DataTemplates>
+
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml" />
     </Application.Styles>
+
 </Application>

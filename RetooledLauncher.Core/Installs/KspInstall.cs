@@ -12,9 +12,9 @@ public static class KspInstall
 
     public static ReadOnlyCollection<string> PlayerFileNames { get; } =
     [
-        ..KspInstall.PlatformsOn(Platform.Current)
-                    .Where(p => p is not Platform.MACOS)
-                    .Select(p => p.PlayerName)
+        ..PlatformsOn(Platform.Current)
+         .Where(p => p is not Platform.MACOS)
+         .Select(p => p.PlayerName)
     ];
 
     public static ReadOnlyCollection<string> PlayerFileExtensions { get; } = [..PlayerFileNames.Select(Path.GetExtension)!];
@@ -23,7 +23,7 @@ public static class KspInstall
     /// Platforms with <paramref name="host"/> moved to the front. If a folder has game executables for
     /// more than one platform, the launcher uses the first platform in this order.
     /// </summary>
-    public static IReadOnlyList<Platform> PlatformsOn(Platform host) => [..Platform.All.OrderBy(p => p != host)];
+    private static IEnumerable<Platform> PlatformsOn(Platform host) => Platform.All.OrderBy(p => p != host);
 
     /// <summary>
     /// The platform of the patch that the launcher should apply to <paramref name="info"/>. This is the install's own
