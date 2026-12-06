@@ -14,7 +14,6 @@ using KSP.Retooled.Launcher.Services;
 using Markdig;
 using MarkView.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
-using RetooledLauncher.Services;
 
 namespace KSP.Retooled.Launcher.App;
 

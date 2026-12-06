@@ -19,7 +19,6 @@ using KSP.Retooled.Launcher.Services;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch.Exceptions;
-using RetooledLauncher.Services;
 
 namespace KSP.Retooled.Launcher.App.ViewModels;
 

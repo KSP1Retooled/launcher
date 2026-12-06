@@ -43,7 +43,6 @@
         <PackageReference Include="Velopack" Version="1.2.161"/>
         <ProjectReference Include="../RetooledLauncher.Core/RetooledLauncher.Core.csproj"/>
         <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" />
-        <ProjectReference Include="..\RetooledLauncher.Services\RetooledLauncher.Services.csproj" />
     </ItemGroup>
 
     <ItemGroup>
