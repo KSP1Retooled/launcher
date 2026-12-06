@@ -40,7 +40,11 @@ public static class IDialogServiceExtensions
                 Filters = PlayerFileFilters
             });
 
-            return KspInstall.PlayerFileNames.Contains(playerFile?.Name!) ? playerFile : null;
+            if (playerFile is null) return null;
+            if (KspInstall.PlayerFileNames.Contains(playerFile.Name)) return playerFile;
+
+            await dialogService.AlertAsync(ownerViewModel, "Invalid KSP Player Selected", $"The file {playerFile.Name} is not a valid KSP executable, please select a valid file.");
+            return null;
         }
 
         public async Task<IDialogStorageFile?> PickPatchFileAsync(INotifyPropertyChanged? ownerViewModel, string title)
