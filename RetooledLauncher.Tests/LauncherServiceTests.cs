@@ -10,6 +10,7 @@ using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch;
 using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Patcher;
+using Microsoft.Extensions.Logging.Testing;
 using Xunit;
 
 namespace KSP.Retooled.Launcher.Tests;
@@ -21,6 +22,11 @@ namespace KSP.Retooled.Launcher.Tests;
 public sealed class LauncherServiceTests : IDisposable
 {
     private const Platform PLATFORM = Platform.WINDOWS;
+
+    private readonly FakeLogger<LauncherService> logger = new(FakeLogCollector.Create(new FakeLogCollectorOptions
+    {
+        OutputSink = Console.WriteLine
+    }));
 
     private static readonly string[] SourceArray = ["v1.0.0", "v1.1.0", "v2.0.0"];
     private readonly ReleaseCatalog catalog;
@@ -312,31 +318,30 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task LogsTheVersionBeingInstalled()
     {
-        StringWriter log = new();
+        await new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
 
-        await new LauncherService(this.patches, PLATFORM, log).InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
-        Assert.Contains("installing KSP Retooled v1.0.0", log.ToString());
+        IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
+        Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled v1.0.0", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
     public async Task LogsTheVersionEvenIfItsPatchCannotBeFetched()
     {
-        StringWriter log = new();
         this.patches.files.Remove("v1.0.0");
 
-        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, PLATFORM, log).InstallAsync(this.Install, Get("v1.0.0"), this.catalog));
+        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog));
 
-        Assert.Contains("installing KSP Retooled v1.0.0", log.ToString());
+        IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
+        Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled v1.0.0", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
     public async Task LogsThePatchFileBeingInstalled()
     {
-        StringWriter log = new();
+        await new LauncherService(this.patches, PLATFORM, this.logger).InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog);
 
-        await new LauncherService(this.patches, PLATFORM, log).InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog);
-
-        Assert.Contains("installing KSP Retooled from v1.0.0.rtpatch", log.ToString());
+        IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
+        Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled from v1.0.0.rtpatch", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

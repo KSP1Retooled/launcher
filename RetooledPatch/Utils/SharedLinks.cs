@@ -1,4 +1,5 @@
 using KSP.Retooled.Patch.Exceptions;
+using Microsoft.Extensions.Logging;
 
 namespace KSP.Retooled.Patch.Utils;
 
@@ -14,7 +15,7 @@ internal static class SharedLinks
     /// <paramref name="install"/>. It hard-links regular files when possible and copies them otherwise.
     /// It recreates nested symlinks when possible and falls back to copying their contents.
     /// </summary>
-    public static void Unshare(string install, IEnumerable<string> paths, TextWriter log)
+    public static void Unshare(string install, IEnumerable<string> paths, ILogger logger)
     {
         HashSet<string> seen = new(StringComparer.Ordinal);
         foreach (string path in paths)
@@ -31,7 +32,7 @@ internal static class SharedLinks
                 if (info.LinkTarget is null) continue;
 
                 string target = Materialize(info);
-                log.WriteLine($"unshared {Path.GetRelativePath(install, current).Replace('\\', '/')}: copied it from {target}, which it was linked to");
+                logger.LogInformation("Unshared {Replace}: copied it from {Target}, which it was linked to", Path.GetRelativePath(install, current).Replace('\\', '/'), target);
             }
         }
     }

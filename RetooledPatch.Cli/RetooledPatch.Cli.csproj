@@ -28,6 +28,8 @@
         <PackageReference Include="DotMake.CommandLine" Version="3.8.0" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0"/>
         <PackageReference Include="JetBrains.ExternalAnnotations" Version="10.2.172"/>
+        <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
+        <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
     </ItemGroup>
 
 </Project>

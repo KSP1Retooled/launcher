@@ -2,13 +2,14 @@
 using JetBrains.Annotations;
 using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Patcher;
+using Microsoft.Extensions.Logging;
 
 namespace KSP.Retooled.Patch.Cli.Commands;
 
 [CliCommand(Name = "apply", Parent = typeof(RootCliCommand), RequiredGroups = ["mode"],
             Description = "Patches a stock install so that it becomes KSP Retooled. You must pass either --out or --in-place, "
                         + "but not both. In either case, the command only patches a DLC if that DLC is installed.")]
-public sealed class ApplyCliCommand : ICliRun
+public sealed class ApplyCliCommand(ILogger<ApplyCliCommand> logger) : ICliRun
 {
     [CliOption(Name = "--install", HelpName = "ksp-dir", Description = "The stock KSP install to patch.", ValidationRules = CliValidationRules.ExistingDirectory)]
     public required DirectoryInfo Install { get; set; }
@@ -27,6 +28,6 @@ public sealed class ApplyCliCommand : ICliRun
 
     public void Run()
     {
-        new PatchApplier(PatchFile.Open(this.Patch.FullName), this.Install.FullName).Apply(new ApplyOptions { OutputDirectory = this.Output?.FullName, Log = Console.Out });
+        new PatchApplier(PatchFile.Open(this.Patch.FullName), this.Install.FullName).Apply(new ApplyOptions { OutputDirectory = this.Output?.FullName, Logger = logger });
     }
 }

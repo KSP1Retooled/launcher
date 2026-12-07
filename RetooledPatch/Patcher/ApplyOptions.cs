@@ -1,4 +1,7 @@
-﻿namespace KSP.Retooled.Patch.Patcher;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace KSP.Retooled.Patch.Patcher;
 
 public sealed class ApplyOptions
 {
@@ -8,7 +11,7 @@ public sealed class ApplyOptions
     /// </summary>
     public string? OutputDirectory { get; init; }
 
-    public TextWriter Log { get; init; } = TextWriter.Null;
+    public ILogger Logger { get; init; } = NullLogger.Instance;
 
     public IProgress<PatchProgress>? Progress { get; init; }
 

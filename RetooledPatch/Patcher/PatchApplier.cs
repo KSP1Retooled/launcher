@@ -8,6 +8,7 @@ using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Models.Manifest;
 using KSP.Retooled.Patch.UnityFS;
 using KSP.Retooled.Patch.Utils;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32.SafeHandles;
 
 namespace KSP.Retooled.Patch.Patcher;
@@ -207,9 +208,13 @@ public sealed class PatchApplier(PatchFile patch, string install)
         Parallel.ForEach(work.OrderByDescending(w => w.Size), parallel, w =>
         {
             if (w.Entries is null)
+            {
                 hashes[w.Path] = Sha256Hex(Path.Combine(this.install, w.Path));
+            }
             else
+            {
                 HashBundleEntries(w.Path, w.Entries, sizes, hashes, extractTo, extracted);
+            }
 
             long progress = Interlocked.Add(ref done, w.Size);
             options.Progress?.Report(new PatchProgress("verify", progress, total));
@@ -217,8 +222,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
 
         int files = work.Count(w => w.Entries is null);
         int entryCount = bundled.Values.Sum(e => e.Count);
-        options.Log.WriteLine($"hashed {files} stock files and {entryCount} entries "
-                            + $"of {bundled.Count} bundles ({total / 1048576.0:F0} MB)");
+        options.Logger.LogInformation("Hashed {Files} stock files and {EntryCount} entries of {BundledCount} bundles ({Total:F0} MB)", files, entryCount, bundled.Count, total / 1048576.0);
         return new Dictionary<string, string?>(hashes, StringComparer.Ordinal);
     }
 
@@ -243,13 +247,17 @@ public sealed class PatchApplier(PatchFile patch, string install)
         {
             using BundleFile? bundle = BundleFile.Open(Path.Combine(this.install, bundlePath));
             if (bundle is null)
+            {
                 return;
+            }
 
             foreach (string path in paths)
             {
                 string entry = path[(bundlePath.Length + 1)..];
                 if (!bundle.TryGetSize(entry, out long size) || !sizes[path].Contains(size))
+                {
                     continue;
+                }
 
                 // Reading a stock bundle can mean decompressing all of it, so
                 // the entries are extracted now, while they're hashed, rather
@@ -270,7 +278,9 @@ public sealed class PatchApplier(PatchFile patch, string install)
             {
                 hashes[path] = Convert.ToHexStringLower(hashing.Hash());
                 if (file is not null)
+                {
                     extracted[path] = file;
+                }
             }
         }
         catch (InvalidDataException) { }
@@ -297,8 +307,12 @@ public sealed class PatchApplier(PatchFile patch, string install)
                                    + $"{check.Problems.Count} files differ:\n  " + string.Join("\n  ", check.Problems));
         }
 
-        foreach (string name in check.SkippedComponents) options.Log.WriteLine($"skip {name}: not installed");
-        options.Log.WriteLine($"install matches {check.Variant ?? "a mix of the known sources"}");
+        foreach (string name in check.SkippedComponents)
+        {
+            options.Logger.LogInformation("skip {Name}: not installed", name);
+        }
+
+        options.Logger.LogInformation("Install matches {Source}", check.Variant ?? "a mix of the known sources");
 
         bool inPlace = options.OutputDirectory is null;
         // read before the build's buildID file replaces the stock one
@@ -334,7 +348,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
                 Applied  = DateTime.UtcNow
             };
 
-            new InstallCommit(this.install, journal, check.hashes, options.Log, options.BeforeMove).Run(root, staged,
+            new InstallCommit(this.install, journal, check.hashes, options.Logger, options.BeforeMove).Run(root, staged,
                                                                                                         components.SelectMany(c => c.Remove), components.SelectMany(c => c.Directories), language);
         }
         else
@@ -350,7 +364,15 @@ public sealed class PatchApplier(PatchFile patch, string install)
             }
         }
 
-        options.Log.WriteLine(inPlace ? $"patched {this.install} in place" : $"wrote {root}");
+        if (inPlace)
+        {
+            options.Logger.LogInformation("Patched {Install} in place", this.install);
+        }
+        else
+        {
+            options.Logger.LogInformation("Wrote {Root}", root);
+        }
+
         return check;
     }
 
@@ -414,7 +436,9 @@ public sealed class PatchApplier(PatchFile patch, string install)
             {
                 string path = this.manifest.Sources[source].Path;
                 if (check.extracted.TryGetValue(path, out string? file))
+                {
                     return file;
+                }
 
                 return Path.Combine(this.install, path);
             }
@@ -504,9 +528,14 @@ public sealed class PatchApplier(PatchFile patch, string install)
                     else
                     {
                         if (output.Executable)
+                        {
                             MarkExecutable(destination);
+                        }
+
                         if (inPlace)
+                        {
                             staged.Add(output);
+                        }
                     }
 
                     written++;
@@ -524,19 +553,25 @@ public sealed class PatchApplier(PatchFile patch, string install)
                     name => entryFiles[$"{bundle.Path}/{name}"]);
 
                 if (inPlace)
+                {
                     staged.Add(bundle);
+                }
             }
 
-            options.Log.WriteLine(
-                $"{written} files patched, {linked} unchanged, {rebuilt.Count} bundles rebuilt");
+            options.Logger.LogInformation("{Written} files patched, {Linked} unchanged, {RebuiltCount} bundles rebuilt", written, linked, rebuilt.Count);
             return staged;
         }
         finally
         {
             foreach (SafeFileHandle handle in handles.Values)
+            {
                 handle.Dispose();
+            }
+
             foreach (SectionReader section in sections.Values)
+            {
                 section.Dispose();
+            }
         }
     }
 

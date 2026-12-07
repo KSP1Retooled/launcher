@@ -1,13 +1,14 @@
 ﻿using DotMake.CommandLine;
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Patch.Patcher;
+using Microsoft.Extensions.Logging;
 
 namespace KSP.Retooled.Patch.Cli.Commands;
 
 [CliCommand(Name = "build", Parent = typeof(RootCliCommand),
             Description = "Builds one patch file that turns each --source install into the --target build. "
                         + "The command also writes a report next to the patch file, named <file>.report.txt.")]
-public sealed class BuildCliCommand : ICliRunWithReturn
+public sealed class BuildCliCommand(ILogger<BuildCliCommand> logger) : ICliRunWithReturn
 {
     [CliOption(Name = "--source", HelpName = "[name=]dirs", Required = true,
                Description = "A stock install that the patch should accept. Repeat --source once for each install. If one install is split " +
@@ -58,8 +59,17 @@ public sealed class BuildCliCommand : ICliRunWithReturn
 
     public int Run()
     {
-        if (this.Jobs < 1) return Program.Fail("--jobs must be at least 1.");
-        if (this.Window is < 10 or > 31) return Program.Fail("--window must be between 10 and 31.");
+        if (this.Jobs < 1)
+        {
+            logger.LogCritical("--jobs must be at least 1");
+            return Program.USAGE_ERROR;
+        }
+
+        if (this.Window is < 10 or > 31)
+        {
+            logger.LogCritical("--window must be between 10 and 31");
+            return Program.USAGE_ERROR;
+        }
 
         string path = Path.GetFullPath(this.Output.FullName);
         if (!path.EndsWith(PatchFile.EXTENSION, StringComparison.OrdinalIgnoreCase))
@@ -86,8 +96,8 @@ public sealed class BuildCliCommand : ICliRunWithReturn
 
         string report = Path.ChangeExtension(path, ".report.txt");
         File.WriteAllText(report, built.Report);
-        Console.Write(built.Report);
-        Console.WriteLine($"report: {report}");
+        logger.LogInformation("Build report: {Report}", built.Report);
+        logger.LogInformation("Report: {Report}", report);
         return 0;
     }
 

@@ -8,6 +8,8 @@ using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch.Exceptions;
 using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Patcher;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KSP.Retooled.Launcher;
 
@@ -18,9 +20,9 @@ namespace KSP.Retooled.Launcher;
 /// one
 /// of a channel's, or a local patch file, and moving between them works the same way.
 /// </summary>
-public sealed class LauncherService(IPatchProvider patches, Platform platform, TextWriter? log = null)
+public sealed class LauncherService(IPatchProvider patches, Platform platform, ILogger<LauncherService>? logger = null)
 {
-    private readonly TextWriter log = log ?? TextWriter.Null;
+    private ILogger Logger { get; } = logger ?? NullLogger<LauncherService>.Instance;
 
     private Platform Platform { get; } = platform;
 
@@ -41,7 +43,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
         InstallInfo info = KspInstall.Inspect(install);
         Require(info, InstallStatus.STOCK, InstallStatus.RETOOLED);
 
-        await this.log.WriteLineAsync($"installing KSP Retooled {target.Tag}");
+        this.Logger.LogInformation("Installing KSP Retooled {TargetTag}", target.Tag);
         string patchPath = await patches.GetPatchAsync(target, this.Platform, progress, cancellation)
                                         .ConfigureAwait(false);
 
@@ -72,7 +74,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
         Require(info, InstallStatus.STOCK, InstallStatus.RETOOLED);
 
         string name = Path.GetFileName(file);
-        await this.log.WriteLineAsync($"installing KSP Retooled from {name}"); // a patch file does not record its version
+        this.Logger.LogInformation("Installing KSP Retooled from {Name}", name); // a patch file does not record its version
         Open(file, name);                                                      // not worth copying if it cannot be installed
         string patchPath = await patches
                                 .ImportAsync(file, progress, cancellation)
@@ -110,7 +112,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
             previous = await RollbackTargetAsync(info.Release, catalog, progress, cancellation)
                           .ConfigureAwait(false);
 
-            await this.log.WriteLineAsync($"removing {info.Release?.Tag ?? "the installed version"}");
+            this.Logger.LogInformation("Removing {Install}", info.Release?.Tag ?? "the installed version");
             await RevertAsync(install, progress).ConfigureAwait(false);
         }
 
@@ -125,7 +127,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
                           or OperationCanceledException
                           or InvalidDataException)
         {
-            await this.log.WriteLineAsync($"installing {target.Tag} failed: {failure.Message}");
+            this.Logger.LogError(failure, "Installing {TargetTag} failed", target.Tag);
             if (InstallJournal.Exists(install))
             {
                 await RevertAsync(install, progress).ConfigureAwait(false);
@@ -133,7 +135,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
 
             if (previous is not null)
             {
-                await this.log.WriteLineAsync($"putting {previous.Tag} back");
+                this.Logger.LogWarning("Putting {PreviousTag} back", previous.Tag);
                 // the user's cancel applies to the new install, not to restoring the old one
                 await ApplyAsync(install,
                                  Open(previous.Patch!, previous.Tag),
@@ -187,18 +189,18 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
             return;
         }
 
-        await this.log.WriteLineAsync($"backed up the {(record.Version == string.Empty ? string.Empty : record.Version + " ")}saves to {Path.GetRelativePath(install, backup)}");
+        this.Logger.LogInformation("Backed up the {RecordVersion}saves to {RelativePath}", record.Version == string.Empty ? string.Empty : record.Version + " ", Path.GetRelativePath(install, backup));
 
         try
         {
             foreach (string deleted in SavesBackup.Prune(install))
             {
-                await this.log.WriteLineAsync($"deleted the old backup {Path.GetRelativePath(install, deleted)}");
+                this.Logger.LogInformation("Deleted the old backup {RelativePath}", Path.GetRelativePath(install, deleted));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            await this.log.WriteLineAsync($"warning: old backups could not be deleted: {e.Message}");
+            this.Logger.LogError(e, "Old backups could not be deleted");
         }
     }
 
@@ -221,7 +223,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
         if (release?.PatchFor(this.Platform) is null
          || !(string.IsNullOrEmpty(installed?.Channel) || installed.IsFrom(release.Channel)))
         {
-            await this.log.WriteLineAsync("warning: the installed version is not a known release; a failed install cannot roll back");
+            this.Logger.LogWarning("The installed version is not a known release; a failed install cannot roll back");
             return null;
         }
 
@@ -234,7 +236,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
         }
         catch (Exception e) when (e is LauncherException or HttpRequestException or IOException)
         {
-            await this.log.WriteLineAsync($"warning: {release.Tag}'s patch is unavailable ({e.Message}); a failed install cannot roll back");
+            this.Logger.LogError(e, "{ReleaseTag}'s patch is unavailable, a failed install cannot roll back", release.Tag);
             return null;
         }
     }
@@ -257,7 +259,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
     {
         InstallInfo info = KspInstall.Inspect(install);
         Require(info, InstallStatus.RETOOLED, InstallStatus.INTERRUPTED);
-        await this.log.WriteLineAsync($"removing {info.Release?.Tag ?? "KSP Retooled"}");
+        this.Logger.LogInformation("Removing {Release}", info.Release?.Tag ?? "KSP Retooled");
         await RevertAsync(info.Path, progress).ConfigureAwait(false);
         patches.Prune([]);
         return KspInstall.Inspect(info.Path);
@@ -273,7 +275,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
                         {
                             new PatchApplier(patch, install).Apply(new ApplyOptions
                             {
-                                Log          = this.log,
+                                Logger       = this.Logger,
                                 Progress     = Forward(progress, release.Tag),
                                 Cancellation = cancellation
                             });
@@ -286,7 +288,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, T
 
     private Task RevertAsync(string install, IProgress<LauncherProgress>? progress)
     {
-        return Task.Run(() => PatchReverter.Revert(install, this.log, Forward(progress, null)));
+        return Task.Run(() => PatchReverter.Revert(install, this.Logger, Forward(progress, null)));
     }
 
     private PatchFile Open(string path, string tag)

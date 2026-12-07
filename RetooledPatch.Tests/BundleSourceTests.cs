@@ -7,6 +7,7 @@ using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Models.Manifest;
 using KSP.Retooled.Patch.Patcher;
 using KSP.Retooled.Patch.UnityFS;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace KSP.Retooled.Patch.Tests;
@@ -26,8 +27,7 @@ public sealed class BundleSourceTests : IDisposable
     private const string PATCH = "retooled-windows.rtpatch";
 
     private readonly byte[] payload, resources, effects;
-    private readonly string root = Path.Combine(
-        Path.GetTempPath(), "retooled-bundles-" + Guid.NewGuid().ToString("N"));
+    private readonly string root = Path.Combine(Path.GetTempPath(), "retooled-bundles-" + Guid.NewGuid().ToString("N"));
 
     public BundleSourceTests()
     {
@@ -50,7 +50,9 @@ public sealed class BundleSourceTests : IDisposable
             {
                 byte[] run = Bytes(16);
                 for (int j = i; j < Math.Min(n, i + 64); j++)
+                {
                     b[j] = run[(j - i) % 16];
+                }
             }
 
             return b;
@@ -123,7 +125,9 @@ public sealed class BundleSourceTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(this.root))
+        {
             Directory.Delete(this.root, true);
+        }
     }
 
     /// <summary>
@@ -314,17 +318,13 @@ public sealed class BundleSourceTests : IDisposable
         Assert.Empty(squadcore.Recipes);
         Assert.Equal(BundleCompression.LZMA, squadcore.Bundle!.Compression);
         Assert.Equal("2019.4.18f1", squadcore.Bundle.EngineVersion);
-        Assert.Equal(
-            ["CAB-1", "CAB-1.resS", "CAB-5"],
-            squadcore.Bundle.Entries.Select(e => e.Name));
+        Assert.Equal(["CAB-1", "CAB-1.resS", "CAB-5"], squadcore.Bundle.Entries.Select(e => e.Name));
 
-        Recipe resources = Assert.Single(Output(m, $"{SQUADCORE}/CAB-1.resS").Recipes);
-        Assert.Equal($"{SQUADCORE}/CAB-1.resS", SourcePath(m, resources.Same));
+        Recipe currentResources = Assert.Single(Output(m, $"{SQUADCORE}/CAB-1.resS").Recipes);
+        Assert.Equal($"{SQUADCORE}/CAB-1.resS", SourcePath(m, currentResources.Same));
 
-        Recipe payload = Assert.Single(Output(m, $"{SQUADCORE}/CAB-1").Recipes);
-        Assert.Contains(
-            payload.Segments!,
-            s => s.Kind == SegmentKind.COPY && SourcePath(m, s.File) is $"{SQUADCORE}/CAB-1");
+        Recipe currentPayload = Assert.Single(Output(m, $"{SQUADCORE}/CAB-1").Recipes);
+        Assert.Contains(currentPayload.Segments!, s => s.Kind == SegmentKind.COPY && SourcePath(m, s.File) is $"{SQUADCORE}/CAB-1");
         Assert.NotNull(Output(m, $"{SQUADCORE}/CAB-1").Sha256);
     }
 
@@ -432,40 +432,37 @@ public sealed class BundleSourceTests : IDisposable
     [Fact]
     public void ABundleWithDuplicateEntryNamesStaysAFile()
     {
-        const string dupes = "GameData/Retooled/dupes.ksp";
-        WriteBundle(
-            Path.Combine(this.Build, dupes),
-            AssetBundleCompressionType.LZMA,
-            ("CAB-9", this.payload),
-            ("CAB-9", this.resources));
+        const string DUPES = "GameData/Retooled/dupes.ksp";
+        WriteBundle(Path.Combine(this.Build, DUPES),
+                    AssetBundleCompressionType.LZMA,
+                    ("CAB-9", this.payload),
+                    ("CAB-9", this.resources));
         string patch = BuildPatch("dupes.rtpatch", this.Steam);
 
         PatchManifest m = PatchFile.Open(patch).Manifest;
 
-        Assert.Null(Output(m, dupes).Bundle);
-        Assert.NotNull(Output(m, dupes).Sha256);
-        Assert.DoesNotContain(
-            m.Outputs,
-            o => o.Path.StartsWith(dupes + "/", StringComparison.Ordinal));
+        Assert.Null(Output(m, DUPES).Bundle);
+        Assert.NotNull(Output(m, DUPES).Sha256);
+        Assert.DoesNotContain(m.Outputs, o => o.Path.StartsWith(DUPES + "/", StringComparison.Ordinal));
     }
 
     [Fact]
     public void ATruncatedBundleIsAnOrdinaryFile()
     {
-        const string broken = "GameData/Squad/broken.ksp";
+        const string BROKEN = "GameData/Squad/broken.ksp";
         byte[] truncated = [.."UnityFS\0"u8, 0, 0];
-        Write(this.Steam, broken, truncated);
-        Write(this.Build, broken, truncated);
+        Write(this.Steam, BROKEN, truncated);
+        Write(this.Build, BROKEN, truncated);
         string patch = BuildPatch("truncated.rtpatch", this.Steam);
         string output = Path.Combine(this.root, "out");
 
         Applier(this.Steam, patch).Apply(new ApplyOptions { OutputDirectory = output });
 
         PatchManifest m = PatchFile.Open(patch).Manifest;
-        Assert.Contains(m.Sources, s => s.Path is broken);
+        Assert.Contains(m.Sources, s => s.Path is BROKEN);
         Assert.DoesNotContain(
             m.Sources,
-            s => s.Path.StartsWith(broken + "/", StringComparison.Ordinal));
+            s => s.Path.StartsWith(BROKEN + "/", StringComparison.Ordinal));
         AssertMatchesBuild(output, patch);
     }
 
@@ -485,20 +482,20 @@ public sealed class BundleSourceTests : IDisposable
         // This packs into a raw 128 KB block, because random bytes don't
         // compress, and a short compressed last block. AssetsTools.NET looks
         // for a block that doesn't exist when it reads past the first.
-        const string mixed = "GameData/Squad/mixed.ksp";
+        const string MIXED = "GameData/Squad/mixed.ksp";
         byte[] random = new byte[128 << 10];
         new Random(3).NextBytes(random);
         byte[] content = [..random, ..new byte[64 << 10]];
         WriteBundle(
-            Path.Combine(this.Steam, mixed),
+            Path.Combine(this.Steam, MIXED),
             AssetBundleCompressionType.LZ4,
             ("CAB-7", content));
-        File.Copy(Path.Combine(this.Steam, mixed), Path.Combine(this.Build, mixed));
+        File.Copy(Path.Combine(this.Steam, MIXED), Path.Combine(this.Build, MIXED));
 
         PatchManifest m = PatchFile.Open(BuildPatch("mixed.rtpatch", this.Steam)).Manifest;
 
         string hash = Convert.ToHexStringLower(SHA256.HashData(content));
-        Assert.Contains(m.Sources, s => s.Path is $"{mixed}/CAB-7" && s.Sha256 == hash);
+        Assert.Contains(m.Sources, s => s.Path is $"{MIXED}/CAB-7" && s.Sha256 == hash);
     }
 
     [Fact]
@@ -521,13 +518,16 @@ public sealed class BundleSourceTests : IDisposable
 
         // WriteOutputs logs this line after it has rebuilt the last bundle,
         // which is the last moment before the commit.
-        CallbackWriter log = new(line =>
+        CallbackLogger logger = new(line =>
         {
-            if (line.Contains("bundles rebuilt", StringComparison.Ordinal))
+            if (line.Contains("bundles rebuilt", StringComparison.OrdinalIgnoreCase))
+            {
+                // ReSharper disable once AccessToDisposedClosure
                 cancel.Cancel();
+            }
         });
 
-        ApplyOptions options = new() { Log = log, Cancellation = cancel.Token };
+        ApplyOptions options = new() { Logger = logger, Cancellation = cancel.Token };
 
         Assert.ThrowsAny<OperationCanceledException>(() => Applier(this.Gog).Apply(options));
         Assert.False(InstallJournal.Exists(this.Gog));
@@ -535,12 +535,22 @@ public sealed class BundleSourceTests : IDisposable
     }
 
     /// <summary>
-    /// A log that calls <paramref name="onLine"/> with each line written to it.
+    /// A logger that calls <paramref name="onLog"/> with each line written to it.
     /// </summary>
-    private sealed class CallbackWriter(Action<string> onLine) : TextWriter
+    private sealed class CallbackLogger(Action<string> onLog) : ILogger
     {
-        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+        /// <inheritdoc />
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-        public override void WriteLine(string? value) => onLine(value ?? string.Empty);
+        /// <inheritdoc />
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        /// <inheritdoc />
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            string message = formatter(state, exception);
+            Console.WriteLine($"[{logLevel}]: {message}");
+            onLog(message);
+        }
     }
 }

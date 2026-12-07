@@ -1,6 +1,7 @@
 ﻿using DotMake.CommandLine;
 using KSP.Retooled.Patch.Install;
 using KSP.Retooled.Patch.Patcher;
+using Microsoft.Extensions.Logging;
 
 namespace KSP.Retooled.Patch.Cli.Commands;
 
@@ -8,7 +9,7 @@ namespace KSP.Retooled.Patch.Cli.Commands;
             Description = "Reports which source the install matches, and whether the patch can be applied to it. "
                         + "This command doesn't change any files. It exits with 0 if the patch can be applied, "
                         + "and with 1 if it can't.")]
-public sealed class CheckCliCommand : ICliRunWithReturn
+public sealed class CheckCliCommand(ILogger<CheckCliCommand> logger) : ICliRunWithReturn
 {
     [CliOption(Name = "--install", HelpName = "ksp-dir", Description = "The KSP install to check.", ValidationRules = CliValidationRules.ExistingDirectory)]
     public required DirectoryInfo Install { get; set; }
@@ -18,19 +19,19 @@ public sealed class CheckCliCommand : ICliRunWithReturn
 
     public int Run()
     {
-        InstallCheck check = new PatchApplier(PatchFile.Open(this.Patch.FullName), this.Install.FullName).Check(new ApplyOptions { Log = Console.Out });
+        InstallCheck check = new PatchApplier(PatchFile.Open(this.Patch.FullName), this.Install.FullName).Check(new ApplyOptions { Logger = logger });
         foreach (string name in check.SkippedComponents)
         {
-            Console.WriteLine($"{name}: not installed");
+            logger.LogInformation("{Name}: not installed", name);
         }
 
         if (check.CanApply)
         {
-            Console.WriteLine($"{this.Install} matches {check.Variant ?? "a mix of the known sources"}; the patch applies");
+            logger.LogInformation("{DirectoryInfo} matches {AMixOfTheKnownSources}; the patch applies", this.Install, check.Variant ?? "a mix of the known sources");
             return 0;
         }
 
-        Console.WriteLine($"the patch does not apply to {this.Install}:\n  " + string.Join("\n  ", check.Problems));
+        logger.LogWarning("the patch does not apply to {DirectoryInfo}:\n  {Join}", this.Install, string.Join("\n  ", check.Problems));
         return 1;
     }
 }

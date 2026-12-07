@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -31,6 +30,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private readonly IWebLauncherService webLauncherService;
     private readonly IDialogService dialogService;
+    private readonly ILoggerFactory loggerFactory;
 
     // a short connect timeout, so an unreachable GitHub turns to the mirror quickly
     private readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) })
@@ -46,16 +46,17 @@ public sealed partial class MainViewModel : ViewModelBase
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
     private CancellationTokenSource? releaseRefresh;
 
-    public MainViewModel(LauncherSettings settings, ILogger<MainViewModel> logger, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer)
+    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer)
     {
         this.settings = settings;
-        this.Logger = logger;
+        this.loggerFactory = loggerFactory;
+        this.Logger = loggerFactory.CreateLogger<MainViewModel>();
         this.dialogService = dialogService;
         this.webLauncherService = webLauncherService;
         this.LogBuffer = logBuffer.LogBuffer;
 
         this.updater = new LauncherUpdater(this.token);
-        this.Logger.LogInformation(Title);
+        this.Logger.LogInformation("Running KSP Retooled Launcher {Version}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
         foreach (string channel in settings.AllChannels)
@@ -615,7 +616,7 @@ public sealed partial class MainViewModel : ViewModelBase
         });
 
         LauncherService service = new(new PatchCache(this.http, Source(), Path.Combine(LauncherInfo.DataDirectory, "cache")), this.PatchPlatform,
-                                      new LogWriter());
+                                      this.loggerFactory.CreateLogger<LauncherService>());
 
         try
         {
@@ -654,7 +655,8 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror,
-                                                                 line => this.Logger.LogInformation("{Message}", line), this.metadata);
+                                                                 // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
+                                                                 line => this.Logger.LogInformation(line), this.metadata);
 
     private void Inspect()
     {
@@ -734,12 +736,5 @@ public sealed partial class MainViewModel : ViewModelBase
 
         IDialogStorageFile? file = await this.dialogService.PickPlayerAsync(this, $"Select {ExecutableNames} in your KSP 1.12.5 folder");
         return Path.GetDirectoryName(file?.LocalPath);
-    }
-
-    private sealed class LogWriter : TextWriter
-    {
-        public override Encoding Encoding => Encoding.UTF8;
-
-        public override void Write(char value) { }
     }
 }

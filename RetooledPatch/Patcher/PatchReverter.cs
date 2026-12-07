@@ -1,6 +1,8 @@
 ﻿using KSP.Retooled.Patch.Exceptions;
 using KSP.Retooled.Patch.Install;
 using KSP.Retooled.Patch.Models.Journal;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KSP.Retooled.Patch.Patcher;
 
@@ -17,10 +19,10 @@ public static class PatchReverter
     private static readonly string[] RuntimeArtifacts = ["PluginData/TextureCache"];
 
     // ReSharper disable once CognitiveComplexity
-    public static void Revert(string install, TextWriter? log = null, IProgress<PatchProgress>? progress = null)
+    public static void Revert(string install, ILogger? logger = null, IProgress<PatchProgress>? progress = null)
     {
-        install =   Path.TrimEndingDirectorySeparator(Path.GetFullPath(install));
-        log     ??= TextWriter.Null;
+        install = Path.TrimEndingDirectorySeparator(Path.GetFullPath(install));
+        logger ??= NullLogger.Instance;
         InstallJournal journal = InstallJournal.Load(install) ?? throw new PatchException($"{install} has no {InstallJournal.DIRECTORY} journal; it is not patched");
         // a backup can be missing only where an earlier apply or revert stopped before moving it
         bool interrupted = journal.State != JournalState.APPLIED;
@@ -63,7 +65,10 @@ public static class PatchReverter
             }
         }
 
-        foreach (string directory in journal.RemovedDirectories) Directory.CreateDirectory(Full(directory));
+        foreach (string directory in journal.RemovedDirectories)
+        {
+            Directory.CreateDirectory(Full(directory));
+        }
 
         foreach (string artifact in RuntimeArtifacts.Where(a => Directory.Exists(Full(a))))
         {
@@ -79,6 +84,6 @@ public static class PatchReverter
         }
 
         Directory.Delete(Full(InstallJournal.DIRECTORY), true);
-        log.WriteLine($"reverted {install}: restored {restored} stock files, deleted {deleted} retooled files");
+        logger.LogInformation("Reverted {Install}: restored {Restored} stock files, deleted {Deleted} retooled files", install, restored, deleted);
     }
 }

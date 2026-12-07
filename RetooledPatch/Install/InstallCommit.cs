@@ -5,6 +5,7 @@ using KSP.Retooled.Patch.Models.Journal;
 using KSP.Retooled.Patch.Models.Manifest;
 using KSP.Retooled.Patch.Patcher;
 using KSP.Retooled.Patch.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace KSP.Retooled.Patch.Install;
 
@@ -14,7 +15,7 @@ namespace KSP.Retooled.Patch.Install;
 /// transaction, so an exception puts every file back and leaves no journal. If that rollback fails too, or the process
 /// dies, the journal stays and <see cref="PatchReverter"/> finishes the job.
 /// </summary>
-internal sealed class InstallCommit(string install, InstallJournal journal, Dictionary<string, string?> hashes, TextWriter log, Action<string>? beforeMove)
+internal sealed class InstallCommit(string install, InstallJournal journal, Dictionary<string, string?> hashes, ILogger logger, Action<string>? beforeMove)
 {
     /// <summary>
     /// The longest the runtime allows. A timeout rolls back on another thread while the moves carry on, so there can't be
@@ -39,7 +40,7 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
                                       .Concat(removeArray)
                                       .Concat(requested)
                                       .Append(GameSettingsFile.FILE_NAME),
-                                log);
+                                logger);
 
             Plan(staged, removeArray, requested);
             journal.State = JournalState.COMMITTING;
@@ -76,8 +77,7 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
         Directory.Delete(staging, true);
         Directory.Delete(Full(InstallJournal.TRANSACTION_DIRECTORY), true);
         int removed = journal.Files.Count(f => f.Action == JournalAction.REMOVED);
-        log.WriteLine($"moved {journal.Files.Count - removed} files into the install, removed {removed} stock files "
-                    + $"(originals kept in {InstallJournal.ORIGINAL_DIRECTORY})");
+        logger.LogInformation("Moved {FilesCount} files into the install, removed {Removed} stock files (originals kept in {OriginalDirectory})", journal.Files.Count - removed, removed, InstallJournal.ORIGINAL_DIRECTORY);
     }
 
     private void Plan(List<OutputFile> staged, IEnumerable<string> remove, List<string> directories)
@@ -132,7 +132,10 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
             }
         }
 
-        foreach (string directory in directories) files.CreateDirectory(Full(directory));
+        foreach (string directory in directories)
+        {
+            files.CreateDirectory(Full(directory));
+        }
 
         if (language is not null && GameSettingsFile.WithLanguage(install, language) is { } settings)
         {
@@ -141,7 +144,7 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
             File.WriteAllText(staged, settings);
             files.Delete(Full(GameSettingsFile.FILE_NAME));
             files.Move(staged, Full(GameSettingsFile.FILE_NAME));
-            log.WriteLine($"set LANGUAGE = {language} in {GameSettingsFile.FILE_NAME}");
+            logger.LogInformation("Set LANGUAGE = {Language} in {FileName}", language, GameSettingsFile.FILE_NAME);
         }
 
         // last, so a rollback that stops short leaves the journal saying the apply didn't finish
