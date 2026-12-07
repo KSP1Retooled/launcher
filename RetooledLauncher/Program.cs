@@ -38,7 +38,11 @@ internal static class Program
 
         Log.Logger = new LoggerConfiguration()
                     .ReadFrom.Configuration(configuration)
-                    .WriteTo.Sink(LogBuffer)
+                    .WriteTo.Logger(loggerConfiguration =>
+                     {
+                         loggerConfiguration.Filter.ByExcluding("StartsWith(SourceContext, 'Avalonia.')")
+                                            .WriteTo.Sink(LogBuffer);
+                     })
                     .CreateLogger();
 
         try

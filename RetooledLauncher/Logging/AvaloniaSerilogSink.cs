@@ -8,8 +8,6 @@ namespace KSP.Retooled.Launcher.App.Logging;
 
 internal sealed class AvaloniaSerilogSink : ILogSink
 {
-    public const string AVALONIA_AREA_PROPERTY = "AvaloniaArea";
-
     /// <inheritdoc />
     public bool IsEnabled(AvaloniaLevel level, string area) => Serilog.Log.Logger.IsEnabled(level.SerilogLevel);
 
@@ -21,7 +19,6 @@ internal sealed class AvaloniaSerilogSink : ILogSink
     {
         Serilog.Log.Logger
                .ForContext("SourceContext", $"Avalonia.{area}")
-               .ForContext(AVALONIA_AREA_PROPERTY, area)
 #pragma warning disable CA2254
                 // This is a template provided by Avalonia and is intended
                 // ReSharper disable once TemplateIsNotCompileTimeConstantProblem

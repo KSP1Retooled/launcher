@@ -18,12 +18,7 @@ public sealed class SerilogObservableSink : ILogEventSink, ILogBuffer, IDisposab
     }
 
     /// <inheritdoc />
-    public void Emit(LogEvent logEvent)
-    {
-        if (logEvent.Properties.ContainsKey(AvaloniaSerilogSink.AVALONIA_AREA_PROPERTY)) return;
-
-        this.buffer.AddLast(logEvent);
-    }
+    public void Emit(LogEvent logEvent) => this.buffer.AddLast(logEvent);
 
     /// <inheritdoc />
     public void Dispose() => this.LogBuffer.Dispose();
