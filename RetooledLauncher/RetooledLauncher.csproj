@@ -12,12 +12,6 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <ApplicationIcon>Icons/icon.ico</ApplicationIcon>
         <InvariantGlobalization>true</InvariantGlobalization>
-        <!--
-          Trimming gives warnings for Markdown.Avalonia, but only for reflection that the launcher never reaches. The
-          reflection loads the SyntaxHigh plugin, which isn't in the Tight package. It also sorts out dependencies between
-          plugins, and we don't register any. Finally, it finds the calling assemblies so that it can resolve image paths,
-          and NoImages makes sure that no images are loaded.
-        -->
         <PublishTrimmed>true</PublishTrimmed>
         <LangVersion>15</LangVersion>
     </PropertyGroup>
@@ -38,11 +32,16 @@
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0"/>
         <PackageReference Include="JetBrains.ExternalAnnotations" Version="10.2.172"/>
         <PackageReference Include="MarkView.Avalonia" Version="12.4.1" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.0" />
+        <PackageReference Include="ObservableCollections" Version="3.3.4" />
+        <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
+        <PackageReference Include="Serilog.Settings.Configuration" Version="11.0.1" />
+        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
         <PackageReference Include="Velopack" Version="1.2.161"/>
         <ProjectReference Include="../RetooledLauncher.Core/RetooledLauncher.Core.csproj"/>
-        <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" />
+        <ProjectReference Include="../RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -54,5 +53,18 @@
             <DependentUpon>SettingsWindow.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\PromptDialog.axaml.cs">
+            <DependentUpon>PromptDialog.axaml</DependentUpon>
+            <SubType>Code</SubType>
+        </Compile>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="appsettings.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Update="appsettings.Development.json" Condition="'$(Configuration)' == 'Debug'">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
     </ItemGroup>
 </Project>

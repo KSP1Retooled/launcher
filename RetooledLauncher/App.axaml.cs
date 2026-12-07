@@ -39,12 +39,12 @@ public sealed class App : Application
         ServiceCollection services = new();
         services.AddRetooledServices()
                 .AddRetooledViewModels()
-                .AddSingleton<IWebLauncherService, AvaloniaWebLauncherService>()
+                .AddRetooledLogging()
                 .AddSingleton<IDialogService>(provider =>
                  {
-                     IViewLocator viewLocator = new RetooledViewLocator();
+                     IViewLocator viewLocator     = new RetooledViewLocator();
                      IDialogFactory dialogFactory = new DialogFactory().AddMessageBox();
-                     DialogManager dialogManager = new(viewLocator, dialogFactory);
+                     DialogManager dialogManager  = new(viewLocator, dialogFactory);
                      return new DialogService(dialogManager, provider.GetService);
                  });
 
