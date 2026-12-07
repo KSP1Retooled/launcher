@@ -1,0 +1,80 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="KSP.Retooled.Launcher.App.Views.Controls.LogEntryControl"
+             x:DataType="LogEntryViewModel">
+
+    <Design.DataContext>
+        <LogEntryViewModel/>
+    </Design.DataContext>
+
+    <Border BorderBrush="{Binding LevelBrush}"
+            BorderThickness="2,0,0,0"
+            Padding="6,2">
+        <StackPanel>
+            <!-- Expandable entries -->
+            <ToggleButton IsVisible="{Binding CanExpand}"
+                          IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                          HorizontalContentAlignment="Stretch"
+                          Background="Transparent"
+                          Padding="0"
+                          Margin="0"
+                          BorderThickness="0">
+                <Grid ColumnDefinitions="90,90,*"
+                      ColumnSpacing="8">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
+                               Opacity="0.7"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Level}"
+                               Foreground="{Binding LevelBrush}"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Message}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </ToggleButton>
+
+            <!-- Non-expandable entries -->
+            <ContentControl IsVisible="{Binding !CanExpand}"
+                            Padding="0"
+                            Margin="0"
+                            BorderThickness="0">
+                <Grid ColumnDefinitions="90,90,*"
+                      ColumnSpacing="8">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
+                               Opacity="0.7"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Level}"
+                               Foreground="{Binding LevelBrush}"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Message}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </ContentControl>
+
+            <!-- Exception details -->
+            <Border IsVisible="{Binding IsExpanded}"
+                    Margin="28,0,4,4"
+                    Padding="8"
+                    CornerRadius="4">
+                <!-- TODO: bundle a monospace font with the app -->
+                <TextBox Text="{Binding ExceptionDetails}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         FontFamily="Cascadia Mono, Courier New"
+                         FontSize="12"
+                         MinHeight="60"
+                         MaxHeight="240"/>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

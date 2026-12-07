@@ -1,8 +1,10 @@
 ﻿using HanumanInstitute.MvvmDialogs.Avalonia;
 using KSP.Retooled.Launcher.App.ViewModels;
-using KSP.Retooled.Launcher.App.Views;
+using KSP.Retooled.Launcher.App.Views.Controls;
+using KSP.Retooled.Launcher.App.Views.Dialogs;
+using KSP.Retooled.Launcher.App.Views.Windows;
 
-namespace KSP.Retooled.Launcher.App.Resolvers;
+namespace KSP.Retooled.Launcher.App.Templates;
 
 /// <summary>
 /// Retooled strongly typed view locator
@@ -15,5 +17,6 @@ public sealed class RetooledViewLocator : StrongViewLocator
         Register<MainViewModel, MainWindow>();
         Register<SettingsViewModel, SettingsWindow>();
         Register<PromptViewModel, PromptDialog>();
+        Register<LogEntryViewModel, LogEntryControl>();
     }
 }

@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HanumanInstitute.MvvmDialogs;
@@ -19,6 +18,9 @@ using KSP.Retooled.Launcher.Services;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch.Exceptions;
+using Microsoft.Extensions.Logging;
+using ObservableCollections;
+using Serilog.Events;
 
 namespace KSP.Retooled.Launcher.App.ViewModels;
 
@@ -35,7 +37,6 @@ public sealed partial class MainViewModel : ViewModelBase
         Timeout = TimeSpan.FromMinutes(30)
     };
 
-    private readonly StringBuilder log = new();
     private readonly GitHubMetadataCache metadata = new(Path.Combine(LauncherInfo.DataDirectory, "metadata"));
     private readonly LauncherSettings settings;
     private readonly string? token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
@@ -44,13 +45,16 @@ public sealed partial class MainViewModel : ViewModelBase
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
     private CancellationTokenSource? releaseRefresh;
 
-    public MainViewModel(LauncherSettings settings, IDialogService dialogService, IWebLauncherService webLauncherService)
+    public MainViewModel(LauncherSettings settings, ILogger<MainViewModel> logger, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer)
     {
         this.settings = settings;
+        this.Logger = logger;
         this.dialogService = dialogService;
         this.webLauncherService = webLauncherService;
+        this.LogBuffer = logBuffer.LogBuffer;
+
         this.updater = new LauncherUpdater(this.token);
-        Append(Title);
+        this.Logger.LogInformation(Title);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
         foreach (string channel in settings.AllChannels)
@@ -74,6 +78,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// The built-in channels first, then the ones the user added.
     /// </summary>
     public ObservableCollection<string> Channels { get; } = [];
+
+    private ILogger Logger { get; }
 
     [ObservableProperty]
     public partial string InstallPath { get; set; }
@@ -118,8 +124,7 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ReleaseError { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial string Log { get; private set; } = string.Empty;
+    public required INotifyCollectionChangedSynchronizedViewList<LogEvent> LogBuffer { get; init; }
 
     /// <summary>
     /// A newer launcher than this one, for the user to fetch because this one cannot update itself.
@@ -258,7 +263,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
         if (LauncherUpdater.OnReadOnlyVolume)
         {
-            Append("the launcher can update itself once it is moved to Applications");
+            this.Logger.LogInformation("The launcher can update itself once it is moved to Applications");
         }
 
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
@@ -275,7 +280,7 @@ public sealed partial class MainViewModel : ViewModelBase
                     or OperationCanceledException
                     or JsonException)
         {
-            Append($"could not check for a new launcher: {e.Message}");
+            this.Logger.LogError(e, "Could not check for a new launcher");
         }
     }
 
@@ -288,7 +293,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // anything at all: Velopack does not say what it throws, and the launcher works fine without the update
         catch (Exception e)
         {
-            Append($"could not update the launcher: {e.Message}");
+            this.Logger.LogError(e, "Could not update the launcher");
         }
     }
 
@@ -368,10 +373,9 @@ public sealed partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(this.HasDetectedInstalls));
         if (found.Count is 0)
         {
-            Append("no KSP install found in the usual Steam and GOG folders; choose it with Browse");
+            this.Logger.LogWarning("No KSP install found in the usual Steam and GOG folders, choose it with Browse");
         }
-        else if (string.IsNullOrWhiteSpace(this.InstallPath)
-              || KspInstall.Inspect(this.InstallPath).Status is InstallStatus.MISSING or InstallStatus.NOT_KSP)
+        else if (string.IsNullOrWhiteSpace(this.InstallPath) || KspInstall.Inspect(this.InstallPath).Status is InstallStatus.MISSING or InstallStatus.NOT_KSP)
         {
             this.InstallPath = found[0].Path;
         }
@@ -546,10 +550,9 @@ public sealed partial class MainViewModel : ViewModelBase
         {
             GameStarter.Start(this.Install!.Path, this.PatchPlatform, this.settings.LaunchArguments);
         }
-        catch (Exception e)
-            when (e is LauncherException or Win32Exception or IOException)
+        catch (Exception e) when (e is LauncherException or Win32Exception or IOException)
         {
-            Append(e.Message);
+            this.Logger.LogError(e, "Failed to start the game");
         }
     }
 
@@ -582,7 +585,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
         catch (Exception e)
         {
-            Append($"could not update the launcher: {e.Message}");
+            this.Logger.LogError(e, "Could not update the launcher");
             await this.dialogService.AlertAsync(this, "New launcher", "The new launcher could not be installed. It will be tried again the next time the launcher starts.");
         }
     }
@@ -611,16 +614,16 @@ public sealed partial class MainViewModel : ViewModelBase
         });
 
         LauncherService service = new(new PatchCache(this.http, Source(), Path.Combine(LauncherInfo.DataDirectory, "cache")), this.PatchPlatform,
-                                      new LogWriter(this));
+                                      new LogWriter());
 
         try
         {
             await work(service, progress, this.cancel.Token);
-            Append($"{what}: done");
+            this.Logger.LogInformation("{What}: done", what);
         }
         catch (OperationCanceledException)
         {
-            Append($"{what}: cancelled");
+            this.Logger.LogWarning("{What}: cancelled", what);
         }
         catch (Exception e) when (e is LauncherException
                                     or PatchException
@@ -628,10 +631,10 @@ public sealed partial class MainViewModel : ViewModelBase
                                     or IOException
                                     or UnauthorizedAccessException)
         {
-            Append($"{what} failed: {e.Message}");
+            this.Logger.LogError(e, "{What} failed", what);
             if (e is UnauthorizedAccessException || e.InnerException is UnauthorizedAccessException)
             {
-                Append("the KSP folder is not writable by this user; move the game somewhere writable or run the launcher with more rights");
+                this.Logger.LogError("The KSP folder is not writable by this user, move the game somewhere writable or run the launcher with more rights");
             }
 
             await this.dialogService.AlertAsync(this, $"{what} failed", e.Message);
@@ -650,7 +653,7 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror,
-                                                                 line => Dispatcher.UIThread.Post(() => Append(line)), this.metadata);
+                                                                 line => this.Logger.LogInformation("{Message}", line), this.metadata);
 
     private void Inspect()
     {
@@ -715,14 +718,8 @@ public sealed partial class MainViewModel : ViewModelBase
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Append($"could not save settings: {e.Message}");
+            this.Logger.LogError(e, "Could not save settings");
         }
-    }
-
-    private void Append(string line)
-    {
-        this.log.AppendLine(line);
-        this.Log = this.log.ToString();
     }
 
     private async Task<string?> BrowseInstallFolder()
@@ -738,36 +735,10 @@ public sealed partial class MainViewModel : ViewModelBase
         return Path.GetDirectoryName(file?.LocalPath);
     }
 
-    /// <summary>
-    /// Feeds the patch library's log, written from worker threads, into <see cref="Log"/> a line at a time.
-    /// </summary>
-    private sealed class LogWriter(MainViewModel viewModel) : TextWriter
+    private sealed class LogWriter : TextWriter
     {
-        private readonly StringBuilder line = new();
-
         public override Encoding Encoding => Encoding.UTF8;
 
-        public override void Write(char value)
-        {
-            if (value == '\r')
-            {
-                return;
-            }
-
-            string? done;
-            lock (this.line)
-            {
-                if (value != '\n')
-                {
-                    this.line.Append(value);
-                    return;
-                }
-
-                done = this.line.ToString();
-                this.line.Clear();
-            }
-
-            Dispatcher.UIThread.Post(() => viewModel.Append(done));
-        }
+        public override void Write(char value) { }
     }
 }

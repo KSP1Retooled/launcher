@@ -46,16 +46,20 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Update="Views\MainWindow.axaml.cs">
-            <DependentUpon>MainWindow.axaml</DependentUpon>
-            <SubType>Code</SubType>
+        <Compile Update="Views\Windows\MainWindow.axaml.cs">
+          <DependentUpon>MainWindow.axaml</DependentUpon>
+          <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\SettingsWindow.axaml.cs">
-            <DependentUpon>SettingsWindow.axaml</DependentUpon>
-            <SubType>Code</SubType>
+        <Compile Update="Views\Windows\SettingsWindow.axaml.cs">
+          <DependentUpon>SettingsWindow.axaml</DependentUpon>
+          <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\PromptDialog.axaml.cs">
-            <DependentUpon>PromptDialog.axaml</DependentUpon>
+        <Compile Update="Views\Dialogs\PromptDialog.axaml.cs">
+          <DependentUpon>PromptDialog.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Controls\LogEntryControl.axaml.cs">
+            <DependentUpon>LogEntryControl.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
     </ItemGroup>
@@ -67,5 +71,9 @@
         <None Update="appsettings.Development.json" Condition="'$(Configuration)' == 'Debug'">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="Views\Controls\LogEntryControl.axaml" />
     </ItemGroup>
 </Project>

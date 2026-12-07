@@ -4,9 +4,10 @@
     <option name="projectPerEditor">
       <map>
         <entry key="RetooledLauncher/App.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
-        <entry key="RetooledLauncher/Views/MainWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
-        <entry key="RetooledLauncher/Views/PromptDialog.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
-        <entry key="RetooledLauncher/Views/SettingsWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
+        <entry key="RetooledLauncher/Views/Controls/LogEntryControl.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
+        <entry key="RetooledLauncher/Views/Dialogs/PromptDialog.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
+        <entry key="RetooledLauncher/Views/Windows/MainWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
+        <entry key="RetooledLauncher/Views/Windows/SettingsWindow.axaml" value="RetooledLauncher/RetooledLauncher.csproj" />
       </map>
     </option>
   </component>

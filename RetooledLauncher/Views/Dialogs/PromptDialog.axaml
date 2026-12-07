@@ -1,6 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="KSP.Retooled.Launcher.App.Views.PromptDialog"
+        x:Class="KSP.Retooled.Launcher.App.Views.Dialogs.PromptDialog"
         x:DataType="PromptViewModel"
         Title="{Binding Title}"
         Width="460"

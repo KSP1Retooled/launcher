@@ -1,12 +1,18 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:templates="clr-namespace:KSP.Retooled.Launcher.App.Templates"
              x:Class="KSP.Retooled.Launcher.App.App"
              Name="KSP Retooled Launcher"
              RequestedThemeVariant="Default">
 
     <Application.DataTemplates>
-        <RetooledViewLocator/>
+        <templates:RetooledViewLocator />
+        <templates:LogEntryTemplate />
     </Application.DataTemplates>
+
+    <Application.Resources>
+        <TimestampConverter x:Key="TimestampConverter" />
+    </Application.Resources>
 
     <Application.Styles>
         <FluentTheme />
