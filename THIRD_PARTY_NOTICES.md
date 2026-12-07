@@ -56,14 +56,13 @@ which is  licensed under the MIT License.
 
 # DotMake.CommandLine
 
-RetooledPatch.Cli uses DotMake.CommandLine (NuGet package
-`DotMake.CommandLine`, https://github.com/dotmake-build/command-line),
+RetooledPatch.Cli uses DotMake.CommandLine (NuGet package `DotMake.CommandLine`, https://github.com/dotmake-build/command-line),
 which is licensed under the MIT License.
 
 # System.CommandLine
 
-RetooledPatch.Cli uses System.CommandLine, through DotMake.CommandLine (NuGet package
-`System.CommandLine`, https://github.com/dotnet/command-line-api),
+RetooledPatch.Cli uses System.CommandLine, through DotMake.CommandLine
+(NuGet package `System.CommandLine`, https://github.com/dotnet/command-line-api),
 which is licensed under the MIT License.
 
 # FastEnum
@@ -83,20 +82,20 @@ which is licensed under the MIT License.
 
 # HanumanInstitude.MvvmDialogs
 
-RetooledLauncher uses HanumanInstitude.MvvmDialogs, through HanumanInstitude.MvvmDialogs.Avalonia (NuGet Package 
-`HanumanInstitude.MvvmDialogs`, https://github.com/mysteryx93/HanumanInstitute.MvvmDialogs),
+RetooledLauncher uses HanumanInstitude.MvvmDialogs, through HanumanInstitude.MvvmDialogs.Avalonia
+(NuGet Package `HanumanInstitude.MvvmDialogs`, https://github.com/mysteryx93/HanumanInstitute.MvvmDialogs),
 which is licensed under the MIT license.
 
 # MessageBox.Avalonia
 
-RetooledLauncher uses MessageBox.Avalonia, through HanumanInstitude.MvvmDialogs.Avalonia.MessageBox (NuGet Package
-`MessageBox.Avalonia`, https://github.com/CreateLab/MessageBox.Avalonia),
+RetooledLauncher uses MessageBox.Avalonia, through HanumanInstitude.MvvmDialogs.Avalonia.MessageBox
+(NuGet Package `MessageBox.Avalonia`, https://github.com/CreateLab/MessageBox.Avalonia),
 which is licensed under the MIT license.
 
 # ObservableCollections
 
-RetooledLauncher and RetooledLauncher.Core uses ObservableCollections, (NuGet Package
-`ObservableCollections`, https://github.com/Cysharp/ObservableCollections),
+RetooledLauncher and RetooledLauncher.Core uses ObservableCollections,
+(NuGet Package `ObservableCollections`, https://github.com/Cysharp/ObservableCollections),
 which is licensed under the MIT license.
 
 # MarkView.Avalonia
@@ -115,9 +114,9 @@ RetooledLauncher and RetooledPatch.CLI use Serilog (NuGet package `Serilog`, htt
 which is licensed under the Apache-2.0 license.
 A copy of the license is provided at the end of this file.
 
-#  xunit
+#   xunit.v3
 
-RetooledLauncher.Tests and RetooledPatch.Tests use xunit (NuGet package `xunit`, https://github.com/xunit/xunit),
+RetooledLauncher.Tests and RetooledPatch.Tests use  xunit.v3 (NuGet package ` xunit.v3`, https://github.com/xunit/xunit),
 which is licensed under the Apache-2.0 license.
 A copy of the license is provided at the end of this file.
 

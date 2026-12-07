@@ -6,8 +6,7 @@ namespace KSP.Retooled.Patch.Tests;
 
 public sealed class SuffixSortTests
 {
-    public static TheoryData<byte[]> Texts =>
-    [
+    public static TheoryData<byte[]> Texts => new(
         [],
         [0],
         [255],
@@ -20,7 +19,7 @@ public sealed class SuffixSortTests
         [..Enumerable.Range(0, 256).Select(i => (byte)i)],
         [..Enumerable.Range(0, 256).Select(i => (byte)(255 - i))],
         [..Enumerable.Repeat<byte>(7, 5000)]
-    ];
+    );
 
     private static int[] BruteForce(byte[] text)
     {
