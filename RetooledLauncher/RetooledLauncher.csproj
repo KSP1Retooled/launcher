@@ -34,7 +34,6 @@
         <PackageReference Include="MarkView.Avalonia" Version="12.4.1" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-        <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.0" />
         <PackageReference Include="ObservableCollections" Version="3.3.4" />
         <PackageReference Include="Serilog.Expressions" Version="5.1.1" />
         <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
@@ -43,6 +42,10 @@
         <PackageReference Include="Velopack" Version="1.2.161"/>
         <ProjectReference Include="../RetooledLauncher.Core/RetooledLauncher.Core.csproj"/>
         <ProjectReference Include="../RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <TrimmerRootAssembly Include="Serilog.Sinks.File" />
     </ItemGroup>
 
     <ItemGroup>
