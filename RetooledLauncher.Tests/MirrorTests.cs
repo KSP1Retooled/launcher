@@ -45,7 +45,7 @@ public sealed class MirrorTests
 
         Release release = Assert.Single(await new GitCodeReleaseSource(new HttpClient(http),
                                                                        LauncherInfo.DEBUG_CHANNEL,
-                                                                       LauncherInfo.DEFAULT_MIRROR).GetReleasesAsync());
+                                                                       LauncherInfo.DEFAULT_MIRROR).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(LauncherInfo.DEBUG_CHANNEL, release.Channel);
         Assert.True(release.Prerelease);
@@ -65,7 +65,7 @@ public sealed class MirrorTests
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
                                                .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY)
-                                               .GetReleasesAsync();
+                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1"], releases.Select(r => r.Tag));
         Assert.DoesNotContain(http.requests, r => r.RequestUri!.Host.EndsWith("gitcode.com"));
@@ -81,7 +81,7 @@ public sealed class MirrorTests
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
                                                .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY, log: logged.Add)
-                                               .GetReleasesAsync();
+                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal(LauncherInfo.DEFAULT_REPOSITORY, r.Channel));
@@ -97,7 +97,7 @@ public sealed class MirrorTests
         LauncherException error = await Assert.ThrowsAsync<LauncherException>(() =>
                                                                                   MirroredReleaseSource
                                                                                      .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY)
-                                                                                     .GetReleasesAsync());
+                                                                                     .GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("no route to host", error.Message);
         Assert.Contains("gitcode.com/ksp1retooled/retooled", error.Message);
@@ -112,7 +112,7 @@ public sealed class MirrorTests
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
                                                .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY, preferred: ReleaseMirror.GIT_CODE)
-                                               .GetReleasesAsync();
+                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
         Assert.Single(http.requests);
@@ -126,7 +126,7 @@ public sealed class MirrorTests
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
                                                .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY, preferred: ReleaseMirror.GIT_CODE)
-                                               .GetReleasesAsync();
+                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1"], releases.Select(r => r.Tag));
     }

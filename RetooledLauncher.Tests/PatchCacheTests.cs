@@ -48,7 +48,7 @@ public sealed class PatchCacheTests : IDisposable
         Release release = WithPatch("v1", bytes, true);
 
         string path = await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
         await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
         Assert.Single(http.requests);
     }
@@ -68,8 +68,8 @@ public sealed class PatchCacheTests : IDisposable
         string rebuilt = await cache.GetPatchAsync(WithPatch("pr-1", second, true), Platform.LINUX, null, CancellationToken.None);
 
         Assert.NotEqual(old, rebuilt);
-        Assert.Equal(first, await File.ReadAllBytesAsync(old));
-        Assert.Equal(second, await File.ReadAllBytesAsync(rebuilt));
+        Assert.Equal(first, await File.ReadAllBytesAsync(old, TestContext.Current.CancellationToken));
+        Assert.Equal(second, await File.ReadAllBytesAsync(rebuilt, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class PatchCacheTests : IDisposable
 
         string path = await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
 
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(2, http.requests.Count);
         // the GitHub token stays with GitHub
         Assert.Null(http.requests[1].Headers.Authorization);
@@ -204,8 +204,8 @@ public sealed class PatchCacheTests : IDisposable
         File.Delete(file);
 
         Assert.NotEqual(first, second);
-        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(first));
-        Assert.Equal([4, 5, 6], await File.ReadAllBytesAsync(second));
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(first, TestContext.Current.CancellationToken));
+        Assert.Equal([4, 5, 6], await File.ReadAllBytesAsync(second, TestContext.Current.CancellationToken));
 
         cache.Prune([second]);
         Assert.False(File.Exists(first));

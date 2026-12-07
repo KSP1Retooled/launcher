@@ -25,8 +25,8 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         FakeHttp http = new();
         http.Json(PAGE1, """[{"tag_name":"v1"}]""");
         HttpClient client = new(http);
-        IReadOnlyList<Release> normal = await new GitHubReleaseSource(client, "o/r").GetReleasesAsync();
-        IReadOnlyList<Release> debug = await new GitHubReleaseSource(client, "o/r#debug").GetReleasesAsync();
+        IReadOnlyList<Release> normal = await new GitHubReleaseSource(client, "o/r").GetReleasesAsync(TestContext.Current.CancellationToken);
+        IReadOnlyList<Release> debug = await new GitHubReleaseSource(client, "o/r#debug").GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.Single(http.requests);
         Assert.Equal("o/r", Assert.Single(normal).Channel);
         Assert.Equal("o/r#debug", Assert.Single(debug).Channel);
@@ -41,9 +41,9 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         HttpClient client = new(http);
         GitHubMetadataCache cache = new() { Freshness = TimeSpan.Zero };
         GitHubReleaseSource source = new(client, "o/r", cache: cache);
-        await source.GetReleasesAsync();
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         http.routes[PAGE1] = http.routes[PAGE2] = () => new HttpResponseMessage(HttpStatusCode.NotModified);
-        IReadOnlyList<Release> releases = await source.GetReleasesAsync();
+        IReadOnlyList<Release> releases = await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["v2", "v1"], releases.Select(r => r.Tag));
         Assert.Equal("\"first\"", http.requests[2].Headers.IfNoneMatch.Single().ToString());
         Assert.Equal("\"second\"", http.requests[3].Headers.IfNoneMatch.Single().ToString());
@@ -57,9 +57,9 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         http.routes[PAGE2] = () => Page("v1", "second");
         HttpClient client = new(http);
         GitHubReleaseSource source = new(client, "o/r", cache: new GitHubMetadataCache { Freshness = TimeSpan.Zero });
-        await source.GetReleasesAsync();
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         http.routes[PAGE1] = () => Page("v3", "new");
-        Assert.Equal("v3", Assert.Single(await source.GetReleasesAsync()).Tag);
+        Assert.Equal("v3", Assert.Single(await source.GetReleasesAsync(TestContext.Current.CancellationToken)).Tag);
         Assert.Equal(3, http.requests.Count);
     }
 
@@ -69,10 +69,10 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         FakeHttp http = new();
         http.routes[PAGE1] = () => Page("v1", "persisted");
         HttpClient client = new(http);
-        await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync();
+        await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync(TestContext.Current.CancellationToken);
         http.routes[PAGE1] = () => new HttpResponseMessage(HttpStatusCode.NotModified);
         GitHubMetadataCache restarted = new(this.directory) { Freshness = TimeSpan.Zero };
-        Assert.Equal("v1", Assert.Single(await new GitHubReleaseSource(client, "o/r", cache: restarted).GetReleasesAsync()).Tag);
+        Assert.Equal("v1", Assert.Single(await new GitHubReleaseSource(client, "o/r", cache: restarted).GetReleasesAsync(TestContext.Current.CancellationToken)).Tag);
         Assert.Equal("\"persisted\"", http.requests[1].Headers.IfNoneMatch.Single().ToString());
     }
 
@@ -83,11 +83,11 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         http.routes[PAGE1] = () => Page("private", "secret");
         HttpClient client = new(http);
         GitHubMetadataCache cache = new(this.directory);
-        await new GitHubReleaseSource(client, "o/r", "one", cache).GetReleasesAsync();
-        await new GitHubReleaseSource(client, "o/r", "two", cache).GetReleasesAsync();
+        await new GitHubReleaseSource(client, "o/r", "one", cache).GetReleasesAsync(TestContext.Current.CancellationToken);
+        await new GitHubReleaseSource(client, "o/r", "two", cache).GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.False(Directory.Exists(this.directory));
         http.routes[PAGE1] = () => Page("public", "public");
-        IReadOnlyList<Release> releases = await new GitHubReleaseSource(client, "o/r", cache: cache).GetReleasesAsync();
+        IReadOnlyList<Release> releases = await new GitHubReleaseSource(client, "o/r", cache: cache).GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.Equal("public", Assert.Single(releases).Tag);
         Assert.Equal(3, http.requests.Count);
         Assert.Empty(http.requests[2].Headers.IfNoneMatch);
@@ -116,13 +116,13 @@ public sealed class GitHubMetadataCacheTests : IDisposable
 
         HttpClient client = new(http);
         GitHubMetadataCache cache = new(clock: clock);
-        await Assert.ThrowsAsync<LauncherException>(() => new GitHubReleaseSource(client, "o/r", cache: cache).GetReleasesAsync());
+        await Assert.ThrowsAsync<LauncherException>(() => new GitHubReleaseSource(client, "o/r", cache: cache).GetReleasesAsync(TestContext.Current.CancellationToken));
         GitHubReleaseSource other = new(client, "other/repo", cache: cache);
-        await Assert.ThrowsAsync<LauncherException>(() => other.GetReleasesAsync());
+        await Assert.ThrowsAsync<LauncherException>(() => other.GetReleasesAsync(TestContext.Current.CancellationToken));
         Assert.Single(http.requests);
         clock.now += TimeSpan.FromMinutes(2);
         http.Json("https://api.github.com/repos/other/repo/releases?per_page=100", "[]");
-        Assert.Empty(await other.GetReleasesAsync());
+        Assert.Empty(await other.GetReleasesAsync(TestContext.Current.CancellationToken));
         Assert.Equal(2, http.requests.Count);
     }
 
@@ -140,12 +140,12 @@ public sealed class GitHubMetadataCacheTests : IDisposable
             return Page("v1", "shared");
         }));
 
-        Task<IReadOnlyList<Release>> first = new GitHubReleaseSource(client, "o/r").GetReleasesAsync();
+        Task<IReadOnlyList<Release>> first = new GitHubReleaseSource(client, "o/r").GetReleasesAsync(TestContext.Current.CancellationToken);
         await started.Task;
         using CancellationTokenSource cancel = new();
         Task<IReadOnlyList<Release>> cancelled = new GitHubReleaseSource(client, "o/r#debug").GetReleasesAsync(cancel.Token);
         // ReSharper disable once MethodSupportsCancellation
-        Task<IReadOnlyList<Release>> shared = new GitHubReleaseSource(client, "o/r#debug").GetReleasesAsync();
+        Task<IReadOnlyList<Release>> shared = new GitHubReleaseSource(client, "o/r#debug").GetReleasesAsync(TestContext.Current.CancellationToken);
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
         finish.SetResult();
@@ -174,7 +174,7 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         Task<IReadOnlyList<Release>> first = new GitHubReleaseSource(client, "o/r").GetReleasesAsync(cancel.Token);
         await started.Task;
         // ReSharper disable once MethodSupportsCancellation
-        Task<IReadOnlyList<Release>> second = new GitHubReleaseSource(client, "o/r").GetReleasesAsync();
+        Task<IReadOnlyList<Release>> second = new GitHubReleaseSource(client, "o/r").GetReleasesAsync(TestContext.Current.CancellationToken);
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         Assert.Single(await second);
@@ -189,12 +189,12 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         http.routes[PAGE2] = () => Page("v1", "second");
         HttpClient client = new(http);
         GitHubReleaseSource source = new(client, "o/r", cache: new GitHubMetadataCache { Freshness = TimeSpan.Zero });
-        await source.GetReleasesAsync();
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         http.routes[PAGE1] = () => Page("v3", "uncommitted", PAGE2);
         http.routes[PAGE2] = () => new HttpResponseMessage(HttpStatusCode.InternalServerError);
-        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync());
+        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync(TestContext.Current.CancellationToken));
         http.routes[PAGE1] = http.routes[PAGE2] = () => new HttpResponseMessage(HttpStatusCode.NotModified);
-        Assert.Equal(["v2", "v1"], (await source.GetReleasesAsync()).Select(r => r.Tag));
+        Assert.Equal(["v2", "v1"], (await source.GetReleasesAsync(TestContext.Current.CancellationToken)).Select(r => r.Tag));
         Assert.Equal("\"original\"", http.requests[4].Headers.IfNoneMatch.Single().ToString());
     }
 
@@ -204,12 +204,12 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         FakeHttp http = new();
         http.routes[PAGE1] = () => Page("v1", "valid");
         HttpClient client = new(http);
-        await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync();
+        await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync(TestContext.Current.CancellationToken);
         string path = Assert.Single(Directory.GetFiles(this.directory));
         foreach (string corrupt in new[] { "broken json", "{\"Pages\":null}", "{\"Pages\":{\"url\":null}}" })
         {
-            await File.WriteAllTextAsync(path, corrupt);
-            Assert.Single(await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync());
+            await File.WriteAllTextAsync(path, corrupt, TestContext.Current.CancellationToken);
+            Assert.Single(await new GitHubReleaseSource(client, "o/r", cache: new GitHubMetadataCache(this.directory)).GetReleasesAsync(TestContext.Current.CancellationToken));
         }
 
         Assert.Equal(4, http.requests.Count);
@@ -223,11 +223,11 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         http.Json(PAGE1, "[]");
         HttpClient client = new(http);
         GitHubReleaseSource source = new(client, "o/r", cache: new GitHubMetadataCache(clock: clock));
-        await source.GetReleasesAsync();
-        await source.GetReleasesAsync();
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.Single(http.requests);
         clock.now += TimeSpan.FromMinutes(1);
-        await source.GetReleasesAsync();
+        await source.GetReleasesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, http.requests.Count);
         Assert.Empty(http.requests[1].Headers.IfNoneMatch);
     }
@@ -240,12 +240,12 @@ public sealed class GitHubMetadataCacheTests : IDisposable
         http.routes[PAGE1] = () => new HttpResponseMessage(HttpStatusCode.Forbidden);
         HttpClient client = new(http);
         GitHubReleaseSource source = new(client, "o/r", cache: new GitHubMetadataCache(clock: clock));
-        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync());
-        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync());
+        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<LauncherException>(() => source.GetReleasesAsync(TestContext.Current.CancellationToken));
         Assert.Single(http.requests);
         clock.now += TimeSpan.FromMinutes(1);
         http.Json(PAGE1, "[]");
-        Assert.Empty(await source.GetReleasesAsync());
+        Assert.Empty(await source.GetReleasesAsync(TestContext.Current.CancellationToken));
         Assert.Equal(2, http.requests.Count);
     }
 

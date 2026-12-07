@@ -166,15 +166,15 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task InstallingZipsTheSaves()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         string backup = Assert.Single(Backups());
         Assert.Matches(@"^\d{4}-\d{2}-\d{2}\.zip$", backup);
-        await using ZipArchive zip = await ZipFile.OpenReadAsync(Path.Combine(this.BackupFolder, backup));
+        await using ZipArchive zip = await ZipFile.OpenReadAsync(Path.Combine(this.BackupFolder, backup), TestContext.Current.CancellationToken);
         using MemoryStream saved = new();
-        await using (Stream entry = await zip.GetEntry("saves/default/persistent.sfs")!.OpenAsync())
+        await using (Stream entry = await zip.GetEntry("saves/default/persistent.sfs")!.OpenAsync(TestContext.Current.CancellationToken))
         {
-            await entry.CopyToAsync(saved);
+            await entry.CopyToAsync(saved, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(this.stockTree["saves/default/persistent.sfs"], Convert.ToHexStringLower(SHA256.HashData(saved.ToArray())));
@@ -183,8 +183,8 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task ABackupRecordsTheVersionInstalledBeforeTheUpgrade()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
-        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
+        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         IReadOnlyList<SavesBackupInfo> backups = SavesBackup.List(this.Install);
         Assert.Equal(2, backups.Count);
@@ -199,8 +199,8 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task EachInstallOnTheSameDayGetsItsOwnBackup()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
-        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
+        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         string[] backups = [..SavesBackup.List(this.Install).Select(b => Path.GetFileName(b.Path))];
         Assert.Equal(2, backups.Length);
@@ -212,9 +212,9 @@ public sealed class LauncherServiceTests : IDisposable
     {
         DateTime date = new(2026, 11, 13, 12, 0, 0, DateTimeKind.Local);
 
-        string? first = SavesBackup.Create(this.Install, Record("v1.0.0", date));
-        string? second = SavesBackup.Create(this.Install, Record("v1.0.0", date));
-        string? third = SavesBackup.Create(this.Install, Record("v1.0.0", date));
+        string? first = SavesBackup.Create(this.Install, Record("v1.0.0", date), cancellation: TestContext.Current.CancellationToken);
+        string? second = SavesBackup.Create(this.Install, Record("v1.0.0", date), cancellation: TestContext.Current.CancellationToken);
+        string? third = SavesBackup.Create(this.Install, Record("v1.0.0", date), cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal("2026-11-13.zip", Path.GetFileName(first));
         Assert.Equal("2026-11-13 (2).zip", Path.GetFileName(second));
@@ -225,11 +225,11 @@ public sealed class LauncherServiceTests : IDisposable
     public void PruneKeepsTheNewestBackupsAndTheNewestStockOne()
     {
         DateTime start = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        SavesBackup.Create(this.Install, Record("1.12.5", start, true));
-        string newestStock = SavesBackup.Create(this.Install, Record("1.12.5", start.AddDays(1), true))!;
+        SavesBackup.Create(this.Install, Record("1.12.5", start, true), cancellation: TestContext.Current.CancellationToken);
+        string newestStock = SavesBackup.Create(this.Install, Record("1.12.5", start.AddDays(1), true), cancellation: TestContext.Current.CancellationToken)!;
         for (int i = 0; i < SavesBackup.KEEP; i++)
         {
-            SavesBackup.Create(this.Install, Record($"v1.{i}.0", start.AddDays(2 + i)));
+            SavesBackup.Create(this.Install, Record($"v1.{i}.0", start.AddDays(2 + i)), cancellation: TestContext.Current.CancellationToken);
         }
 
         File.WriteAllText(Path.Combine(this.BackupFolder, "mine.zip"), "not a backup");
@@ -249,7 +249,7 @@ public sealed class LauncherServiceTests : IDisposable
         DateTime start = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         for (int i = 0; i < SavesBackup.KEEP + 3; i++)
         {
-            SavesBackup.Create(this.Install, Record($"v1.{i}.0", start.AddDays(i), i == SavesBackup.KEEP + 2));
+            SavesBackup.Create(this.Install, Record($"v1.{i}.0", start.AddDays(i), i == SavesBackup.KEEP + 2), cancellation: TestContext.Current.CancellationToken);
         }
 
         SavesBackup.Prune(this.Install);
@@ -265,7 +265,7 @@ public sealed class LauncherServiceTests : IDisposable
     {
         Directory.Delete(Path.Combine(this.Install, SavesBackup.SAVES_FOLDER), true);
 
-        Assert.Null(SavesBackup.Create(this.Install, Record("v1.0.0", DateTime.UtcNow)));
+        Assert.Null(SavesBackup.Create(this.Install, Record("v1.0.0", DateTime.UtcNow), cancellation: TestContext.Current.CancellationToken));
         Assert.Empty(Backups());
     }
 
@@ -295,7 +295,7 @@ public sealed class LauncherServiceTests : IDisposable
     {
         Assert.Equal(InstallStatus.STOCK, KspInstall.Inspect(this.Install).Status);
 
-        InstallInfo info = await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        InstallInfo info = await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(InstallStatus.RETOOLED, info.Status);
         Assert.Equal("v1.0.0", info.InstalledTag);
@@ -310,7 +310,7 @@ public sealed class LauncherServiceTests : IDisposable
         Release release = Get("v1.0.0");
         release = release with { Assets = [..release.Assets.Select(a => a with { Sha256 = "ab12" })] };
 
-        InstallInfo info = await Service().InstallAsync(this.Install, release, this.catalog);
+        InstallInfo info = await Service().InstallAsync(this.Install, release, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal("ab12", info.Release?.Sha256);
     }
@@ -318,7 +318,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task LogsTheVersionBeingInstalled()
     {
-        await new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
         Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled v1.0.0", StringComparison.OrdinalIgnoreCase));
@@ -329,7 +329,7 @@ public sealed class LauncherServiceTests : IDisposable
     {
         this.patches.files.Remove("v1.0.0");
 
-        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog));
+        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, PLATFORM, this.logger).InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
         Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled v1.0.0", StringComparison.OrdinalIgnoreCase));
@@ -338,7 +338,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task LogsThePatchFileBeingInstalled()
     {
-        await new LauncherService(this.patches, PLATFORM, this.logger).InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog);
+        await new LauncherService(this.patches, PLATFORM, this.logger).InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
         Assert.Contains(records, record => record.Message.Contains("Installing KSP Retooled from v1.0.0.rtpatch", StringComparison.OrdinalIgnoreCase));
@@ -347,9 +347,9 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task UpgradesFromOneReleaseToTheNext()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        InstallInfo info = await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog);
+        InstallInfo info = await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal("v1.1.0", info.InstalledTag);
         AssertTree(Expected("v1.1.0"), Installed());
@@ -359,7 +359,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task UninstallRestoresTheStockInstall()
     {
-        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         InstallInfo info = await Service().UninstallAsync(this.Install);
 
@@ -372,9 +372,9 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task AFailedUpgradePutsThePreviousReleaseBack()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0 was put back", error.Message);
         Assert.Equal("v1.0.0", KspInstall.Inspect(this.Install).InstalledTag);
@@ -384,7 +384,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task AFailedFirstInstallLeavesTheStockInstall()
     {
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("stock install was restored", error.Message);
         Assert.Equal(InstallStatus.STOCK, KspInstall.Inspect(this.Install).Status);
@@ -394,10 +394,10 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task APatchForAnotherPlatformIsRejectedBeforeAnythingChanges()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
         Dictionary<string, string> before = Tree(this.Install);
 
-        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, Platform.LINUX).InstallAsync(this.Install, Get("v1.1.0"), this.catalog));
+        await Assert.ThrowsAsync<LauncherException>(() => new LauncherService(this.patches, Platform.LINUX).InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         AssertTree(before, Tree(this.Install));
     }
@@ -405,7 +405,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task InstallsALocalPatchFile()
     {
-        InstallInfo info = await Service().InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog);
+        InstallInfo info = await Service().InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(InstallStatus.RETOOLED, info.Status);
         Assert.Equal("v1.0.0.rtpatch", info.InstalledTag);
@@ -419,12 +419,12 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task ALocalFileThatIsNotAPatchIsRejectedBeforeAnythingChanges()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
         Dictionary<string, string> before = Tree(this.Install);
         string file = Path.Combine(this.root, "garbage.rtpatch");
-        await File.WriteAllBytesAsync(file, new byte[100]);
+        await File.WriteAllBytesAsync(file, new byte[100], TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<LauncherException>(() => Service().InstallFileAsync(this.Install, file, this.catalog));
+        await Assert.ThrowsAsync<LauncherException>(() => Service().InstallFileAsync(this.Install, file, this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         AssertTree(before, Tree(this.Install));
     }
@@ -432,9 +432,9 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task AFailedInstallOfALocalFilePutsTheReleaseBack()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallFileAsync(this.Install, this.patches.files["v2.0.0"], this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallFileAsync(this.Install, this.patches.files["v2.0.0"], this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0 was put back", error.Message);
         Assert.Equal("v1.0.0", KspInstall.Inspect(this.Install).InstalledTag);
@@ -444,9 +444,9 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task AFailedUpgradePutsALocalFileBack()
     {
-        await Service().InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog);
+        await Service().InstallFileAsync(this.Install, this.patches.files["v1.0.0"], this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0.rtpatch was put back", error.Message);
         Assert.Equal(LauncherInfo.LOCAL_CHANNEL, KspInstall.Inspect(this.Install).Release?.Channel);
@@ -457,9 +457,9 @@ public sealed class LauncherServiceTests : IDisposable
     public async Task AFailedUpgradePutsBackAReleaseOfAnotherChannel()
     {
         await Service()
-           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog);
+           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), ReleaseCatalog.Empty));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), ReleaseCatalog.Empty, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0 was put back", error.Message);
         Assert.Equal("other/repo", KspInstall.Inspect(this.Install).Release?.Channel);
@@ -470,11 +470,11 @@ public sealed class LauncherServiceTests : IDisposable
     public async Task RollbackIsNotFooledByTheSameTagInAnotherChannel()
     {
         await Service()
-           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog);
+           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         File.Delete(this.patches.files["v1.0.0"]); // the cached patch is gone, so only the catalog could help
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("stock install was restored", error.Message);
         Assert.Equal(InstallStatus.STOCK, KspInstall.Inspect(this.Install).Status);
@@ -483,13 +483,13 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task RollbackFallsBackToTheCatalogForAMarkerWithoutAPatch()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
         InstalledRelease marker = KspInstall.ReadMarker(this.Install)!;
         marker.Channel = null;
         marker.Patch   = null; // as an older launcher wrote it
         KspInstall.WriteMarker(this.Install, marker);
 
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0 was put back", error.Message);
         AssertTree(Expected("v1.0.0"), Installed());
@@ -499,7 +499,7 @@ public sealed class LauncherServiceTests : IDisposable
     public async Task AReleaseOfAnotherChannelHasNoTagComparableWithThisOne()
     {
         InstallInfo info = await Service()
-                              .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "a/b" }, this.catalog);
+                              .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "a/b" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal("v1.0.0", info.InstalledTagIn("A/B"));
         Assert.Equal(string.Empty, info.InstalledTagIn("c/d"));
@@ -509,12 +509,12 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task UninstallFinishesAnInterruptedInstall()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
         InstallJournal journal = InstallJournal.Load(this.Install)!;
         journal.State = JournalState.COMMITTING;
         journal.Save(this.Install);
         Assert.Equal(InstallStatus.INTERRUPTED, KspInstall.Inspect(this.Install).Status);
-        await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog));
+        await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v1.1.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         InstallInfo info = await Service().UninstallAsync(this.Install);
 
@@ -579,7 +579,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task UpgradesUseThePlatformOfTheInstalledPatch()
     {
-        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog);
+        await Service().InstallAsync(this.Install, Get("v1.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         InstallInfo info = KspInstall.Inspect(this.Install, Platform.LINUX);
         Assert.Equal(PLATFORM, info.Platform);

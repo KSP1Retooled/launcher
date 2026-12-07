@@ -21,6 +21,7 @@
         <File Path=".editorconfig" />
         <File Path=".gitignore" />
         <File Path="CONTRIBUTING.md" />
+        <File Path="global.json" />
         <File Path="ksp1retooled-launcher.sln.DotSettings" />
         <File Path="LICENSE" />
         <File Path="README.md" />

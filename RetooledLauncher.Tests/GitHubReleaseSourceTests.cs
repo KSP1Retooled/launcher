@@ -26,7 +26,7 @@ public sealed class GitHubReleaseSourceTests
                       ] } ]
                   """);
 
-        Release release = Assert.Single(await new GitHubReleaseSource(new HttpClient(http), channel).GetReleasesAsync());
+        Release release = Assert.Single(await new GitHubReleaseSource(new HttpClient(http), channel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(channel, release.Channel);
         Assert.Equal(expected, release.PatchFor(Platform.WINDOWS)?.Name);
@@ -65,7 +65,7 @@ public sealed class GitHubReleaseSourceTests
                   """[ { "tag_name": "v1.0.0", "prerelease": false, "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": [] } ]""");
 
         IReadOnlyList<Release> releases = await new GitHubReleaseSource(new HttpClient(http),
-                                                                        "o/r").GetReleasesAsync();
+                                                                        "o/r").GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1.1.0-beta.1", "v1.0.0"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal("o/r", r.Channel));
@@ -84,7 +84,7 @@ public sealed class GitHubReleaseSourceTests
     public async Task ExplainsAMissingRepository()
     {
         LauncherException error = await Assert.ThrowsAsync<LauncherException>(() =>
-                                                                                  new GitHubReleaseSource(new HttpClient(new FakeHttp()), "o/r").GetReleasesAsync());
+                                                                                  new GitHubReleaseSource(new HttpClient(new FakeHttp()), "o/r").GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("GITHUB_TOKEN", error.Message);
     }
