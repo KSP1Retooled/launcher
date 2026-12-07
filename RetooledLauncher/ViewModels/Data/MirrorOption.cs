@@ -1,6 +1,6 @@
 ﻿using KSP.Retooled.Launcher.Settings;
 
-namespace KSP.Retooled.Launcher.App.ViewModels;
+namespace KSP.Retooled.Launcher.App.ViewModels.Data;
 
 /// <summary>
 /// A host to offer in the mirror list.

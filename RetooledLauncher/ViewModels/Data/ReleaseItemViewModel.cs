@@ -1,7 +1,7 @@
 ﻿using System.Globalization;
 using KSP.Retooled.Launcher.Releases;
 
-namespace KSP.Retooled.Launcher.App.ViewModels;
+namespace KSP.Retooled.Launcher.App.ViewModels.Data;
 
 /// <summary>
 /// One row of the release list.

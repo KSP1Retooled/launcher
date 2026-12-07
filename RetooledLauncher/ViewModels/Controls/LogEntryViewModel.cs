@@ -3,7 +3,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Serilog.Events;
 
-namespace KSP.Retooled.Launcher.App.ViewModels;
+namespace KSP.Retooled.Launcher.App.ViewModels.Controls;
 
 public sealed partial class LogEntryViewModel : ViewModelBase
 {

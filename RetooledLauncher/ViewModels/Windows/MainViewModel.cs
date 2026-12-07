@@ -8,6 +8,7 @@ using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.FileSystem;
 using KSP.Retooled.Launcher.App.Extensions;
 using KSP.Retooled.Launcher.App.Updater;
+using KSP.Retooled.Launcher.App.ViewModels.Data;
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Installs;
@@ -22,7 +23,7 @@ using Microsoft.Extensions.Logging;
 using ObservableCollections;
 using Serilog.Events;
 
-namespace KSP.Retooled.Launcher.App.ViewModels;
+namespace KSP.Retooled.Launcher.App.ViewModels.Windows;
 
 public sealed partial class MainViewModel : ViewModelBase
 {

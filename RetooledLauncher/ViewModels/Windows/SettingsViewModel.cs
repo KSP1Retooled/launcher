@@ -1,9 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KSP.Retooled.Launcher.App.ViewModels.Data;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 
-namespace KSP.Retooled.Launcher.App.ViewModels;
+namespace KSP.Retooled.Launcher.App.ViewModels.Windows;
 
 /// <summary>
 /// The settings window's working copy of <see cref="LauncherSettings"/>: nothing changes until the user saves, when

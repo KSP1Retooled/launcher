@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using KSP.Retooled.Launcher.App.ViewModels;
+using KSP.Retooled.Launcher.App.ViewModels.Controls;
 using KSP.Retooled.Launcher.App.Views.Controls;
 using Serilog.Events;
 

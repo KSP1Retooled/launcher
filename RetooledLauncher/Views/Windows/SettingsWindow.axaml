@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:windows="clr-namespace:KSP.Retooled.Launcher.App.ViewModels.Windows"
         x:Class="KSP.Retooled.Launcher.App.Views.Windows.SettingsWindow"
-        x:DataType="SettingsViewModel"
+        x:DataType="windows:SettingsViewModel"
         Title="Settings"
         Width="520"
         SizeToContent="Height"
@@ -9,7 +10,7 @@
         WindowStartupLocation="CenterOwner">
 
     <Design.DataContext>
-        <SettingsViewModel/>
+        <windows:SettingsViewModel/>
     </Design.DataContext>
 
     <StackPanel Margin="20" Spacing="16">

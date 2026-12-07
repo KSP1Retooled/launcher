@@ -1,5 +1,7 @@
 ﻿using HanumanInstitute.MvvmDialogs.Avalonia;
-using KSP.Retooled.Launcher.App.ViewModels;
+using KSP.Retooled.Launcher.App.ViewModels.Controls;
+using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
+using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.App.Views.Controls;
 using KSP.Retooled.Launcher.App.Views.Dialogs;
 using KSP.Retooled.Launcher.App.Views.Windows;

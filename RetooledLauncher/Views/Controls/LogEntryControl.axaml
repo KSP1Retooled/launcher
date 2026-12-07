@@ -1,10 +1,11 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KSP.Retooled.Launcher.App.ViewModels.Controls"
              x:Class="KSP.Retooled.Launcher.App.Views.Controls.LogEntryControl"
-             x:DataType="LogEntryViewModel">
+             x:DataType="controls:LogEntryViewModel">
 
     <Design.DataContext>
-        <LogEntryViewModel/>
+        <controls:LogEntryViewModel/>
     </Design.DataContext>
 
     <Border BorderBrush="{Binding LevelBrush}"

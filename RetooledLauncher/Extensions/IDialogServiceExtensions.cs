@@ -3,6 +3,8 @@ using HanumanInstitute.MvvmDialogs;
 using HanumanInstitute.MvvmDialogs.FileSystem;
 using HanumanInstitute.MvvmDialogs.FrameworkDialogs;
 using KSP.Retooled.Launcher.App.ViewModels;
+using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
+using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Patch.Patcher;

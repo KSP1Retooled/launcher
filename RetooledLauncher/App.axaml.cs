@@ -8,7 +8,7 @@ using HanumanInstitute.MvvmDialogs.Avalonia;
 using KSP.Retooled.Launcher.App.Extensions;
 using KSP.Retooled.Launcher.App.MarkView;
 using KSP.Retooled.Launcher.App.Templates;
-using KSP.Retooled.Launcher.App.ViewModels;
+using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using Markdig;
 using MarkView.Avalonia;
 using Microsoft.Extensions.DependencyInjection;

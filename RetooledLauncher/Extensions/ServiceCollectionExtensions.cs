@@ -1,5 +1,7 @@
 ﻿using KSP.Retooled.Launcher.App.Services;
-using KSP.Retooled.Launcher.App.ViewModels;
+using KSP.Retooled.Launcher.App.ViewModels.Controls;
+using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
+using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.Services;
 using KSP.Retooled.Launcher.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +24,8 @@ internal static class ServiceCollectionExtensions
         {
             return serviceCollection.AddTransient<MainViewModel>()
                                     .AddTransient<SettingsViewModel>()
-                                    .AddTransient<PromptViewModel>();
+                                    .AddTransient<PromptViewModel>()
+                                    .AddTransient<LogEntryViewModel>();
         }
 
         public IServiceCollection AddRetooledLogging()
