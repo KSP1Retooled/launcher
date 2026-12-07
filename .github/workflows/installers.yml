@@ -446,7 +446,7 @@ jobs:
           next=999.0.0
           dotnet vpk pack --packId KSPRetooled.Launcher --packVersion "$next" \
             --packTitle "KSP Retooled Launcher" --packAuthors "KSP Retooled contributors" \
-            --packDir publish --mainExe RetooledLauncher --icon RetooledLauncher/Icons/icon.icns \
+            --packDir publish --mainExe RetooledLauncher --icon RetooledLauncher/Assets/Icons/icon.icns \
             --runtime "$RID" --channel "$CHANNEL" --outputDir "$RUNNER_TEMP/next"
           "$app/Contents/MacOS/UpdateMac" apply --silent --norestart --verbose \
             --package "$(ls "$RUNNER_TEMP"/next/*-full.nupkg)"

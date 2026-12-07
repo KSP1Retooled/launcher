@@ -17,7 +17,7 @@ inputs:
     description: The launcher's executable
     default: RetooledLauncher
   icon:
-    description: The icon, in RetooledLauncher/Icons
+    description: The icon, in RetooledLauncher/Assets/Icons
     required: true
   pack-args:
     description: More arguments for vpk pack, split on spaces
@@ -76,7 +76,7 @@ runs:
         # shellcheck disable=SC2086 # PACK_ARGS is a list of arguments
         dotnet vpk pack --packId KSPRetooled.Launcher --packVersion "$version" \
           --packTitle "KSP Retooled Launcher" --packAuthors "KSP Retooled contributors" \
-          --packDir publish --mainExe "$EXE" --icon "RetooledLauncher/Icons/$ICON" \
+          --packDir publish --mainExe "$EXE" --icon "RetooledLauncher/Assets/Icons/$ICON" \
           --runtime "$RID" --channel "$CHANNEL" --outputDir installers $PACK_ARGS "${signing[@]}"
         ls -l installers
         # what an installed launcher updates itself from
