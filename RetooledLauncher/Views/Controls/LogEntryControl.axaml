@@ -19,8 +19,9 @@
                           Background="Transparent"
                           Padding="0"
                           Margin="0"
-                          BorderThickness="0">
-                <Grid ColumnDefinitions="90,90,*"
+                          BorderThickness="0"
+                          FontFamily="{StaticResource JetBrainsMono}">
+                <Grid ColumnDefinitions="100,100,*"
                       ColumnSpacing="8">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
@@ -42,8 +43,9 @@
             <ContentControl IsVisible="{Binding !CanExpand}"
                             Padding="0"
                             Margin="0"
-                            BorderThickness="0">
-                <Grid ColumnDefinitions="90,90,*"
+                            BorderThickness="0"
+                            FontFamily="{StaticResource JetBrainsMono}">
+                <Grid ColumnDefinitions="100,100,*"
                       ColumnSpacing="8">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
@@ -71,7 +73,7 @@
                          IsReadOnly="True"
                          AcceptsReturn="True"
                          TextWrapping="NoWrap"
-                         FontFamily="Cascadia Mono, Courier New"
+                         FontFamily="{StaticResource JetBrainsMono}"
                          FontSize="12"
                          MinHeight="60"
                          MaxHeight="240"/>

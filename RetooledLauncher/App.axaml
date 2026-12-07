@@ -11,7 +11,12 @@
     </Application.DataTemplates>
 
     <Application.Resources>
-        <TimestampConverter x:Key="TimestampConverter" />
+        <ResourceDictionary>
+            <TimestampConverter x:Key="TimestampConverter" />
+            <FontFamily x:Key="JetBrainsMono">
+                avares://RetooledLauncher/Assets/Fonts/JetBrainsMono#JetBrains Mono
+            </FontFamily>
+        </ResourceDictionary>
     </Application.Resources>
 
     <Application.Styles>

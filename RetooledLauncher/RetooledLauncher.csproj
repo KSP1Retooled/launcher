@@ -10,7 +10,7 @@
         <Version>0.1.0</Version>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-        <ApplicationIcon>Icons/icon.ico</ApplicationIcon>
+        <ApplicationIcon>Assets/Icons/icon.ico</ApplicationIcon>
         <InvariantGlobalization>true</InvariantGlobalization>
         <PublishTrimmed>true</PublishTrimmed>
         <LangVersion>15</LangVersion>
@@ -46,19 +46,19 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Update="Views\Windows\MainWindow.axaml.cs">
+        <Compile Update="Views/Windows/MainWindow.axaml.cs">
           <DependentUpon>MainWindow.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Windows\SettingsWindow.axaml.cs">
+        <Compile Update="Views/Windows/SettingsWindow.axaml.cs">
           <DependentUpon>SettingsWindow.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Dialogs\PromptDialog.axaml.cs">
+        <Compile Update="Views/Dialogs/PromptDialog.axaml.cs">
           <DependentUpon>PromptDialog.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Controls\LogEntryControl.axaml.cs">
+        <Compile Update="Views/Controls/LogEntryControl.axaml.cs">
             <DependentUpon>LogEntryControl.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
@@ -74,6 +74,11 @@
     </ItemGroup>
 
     <ItemGroup>
-      <AdditionalFiles Include="Views\Controls\LogEntryControl.axaml" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/JetBrainsMono-Bold.ttf" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/JetBrainsMono-Light.ttf" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/JetBrainsMono-Medium.ttf" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/JetBrainsMono-Regular.ttf" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/JetBrainsMono-SemiBold.ttf" />
+        <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/OFL.txt" />
     </ItemGroup>
 </Project>

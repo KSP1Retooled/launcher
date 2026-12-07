@@ -39,11 +39,6 @@ port of zstd. Both are licensed under the MIT License (zstd: BSD/GPLv2 dual lice
 RetooledPatch uses TxFileManager (NuGet package `TxFileManager`, https://github.com/chinhdo/txFileManager), which is
 licensed under the MIT License.
 
-# Markdown.Avalonia
-
-RetooledLauncher uses Markdown.Avalonia (NuGet package `Markdown.Avalonia.Tight`,
-https://github.com/whistyun/Markdown.Avalonia), which is licensed under the MIT License.
-
 # DotMake.CommandLine
 
 RetooledPatch.Cli uses DotMake.CommandLine (NuGet package
@@ -55,3 +50,11 @@ which is licensed under the MIT License.
 RetooledPatch.Cli uses System.CommandLine, through DotMake.CommandLine (NuGet package
 `System.CommandLine`, https://github.com/dotnet/command-line-api),
 which is licensed under the MIT License.
+
+# JetBrains Mono
+
+RetooledLauncher packages the JetBrains Mono font
+
+Copyright 2020 The JetBrains Mono Project Authors
+Licensed under the SIL Open Font License, Version 1.1.
+https://openfontlicense.org/
