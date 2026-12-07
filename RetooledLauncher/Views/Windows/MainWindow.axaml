@@ -1,10 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mv="using:MarkView.Avalonia"
-        xmlns:windows="clr-namespace:KSP.Retooled.Launcher.App.ViewModels.Windows"
-        xmlns:data="clr-namespace:KSP.Retooled.Launcher.App.ViewModels.Data"
         x:Class="KSP.Retooled.Launcher.App.Views.Windows.MainWindow"
-        x:DataType="windows:MainViewModel"
+        x:DataType="MainViewModel"
         Title="{Binding Title}"
         Width="900"
         Height="640"
@@ -177,7 +175,7 @@
                      CornerRadius="4"
                      BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
                 <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="data:ReleaseItemViewModel">
+                    <DataTemplate x:DataType="ReleaseItemViewModel">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
