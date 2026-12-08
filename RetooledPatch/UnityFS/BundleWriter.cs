@@ -161,8 +161,15 @@ internal static class BundleWriter
                 if (block.Length == 0)
                     break;
 
-                if (!compressor.Post(block))
+                // Post can decline a block even when pending < window: Receive
+                // returns before the block's bounding count drops. SendAsync waits
+                // for room instead.
+                if (!compressor.SendAsync(block).GetAwaiter().GetResult())
+                {
+                    // The compressor only declines once it has faulted.
+                    compressor.Completion.GetAwaiter().GetResult();
                     throw new InvalidOperationException("LZ4 compressor declined a block");
+                }
 
                 pending++;
             }
