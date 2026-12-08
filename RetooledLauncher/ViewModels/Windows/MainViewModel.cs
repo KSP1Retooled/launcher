@@ -56,7 +56,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.LogBuffer = logBuffer.LogBuffer;
 
         this.updater = new LauncherUpdater(this.token);
-        this.Logger.LogInformation("Running KSP Retooled Launcher {Version}", LauncherInfo.Version);
+        this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
         foreach (string channel in settings.AllChannels)
@@ -621,11 +621,11 @@ public sealed partial class MainViewModel : ViewModelBase
         try
         {
             await work(service, progress, this.cancel.Token);
-            this.Logger.LogInformation("{What}: done", what);
+            this.Logger.LogInformation("{What:l}: done", what);
         }
         catch (OperationCanceledException)
         {
-            this.Logger.LogWarning("{What}: cancelled", what);
+            this.Logger.LogWarning("{What:l}: cancelled", what);
         }
         catch (Exception e) when (e is LauncherException
                                     or PatchException
@@ -633,7 +633,7 @@ public sealed partial class MainViewModel : ViewModelBase
                                     or IOException
                                     or UnauthorizedAccessException)
         {
-            this.Logger.LogError(e, "{What} failed", what);
+            this.Logger.LogError(e, "{What:l} failed", what);
             if (e is UnauthorizedAccessException || e.InnerException is UnauthorizedAccessException)
             {
                 this.Logger.LogError("The KSP folder is not writable by this user, move the game somewhere writable or run the launcher with more rights");

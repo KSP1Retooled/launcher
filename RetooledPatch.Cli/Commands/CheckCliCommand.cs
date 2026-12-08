@@ -22,16 +22,16 @@ public sealed class CheckCliCommand(ILogger<CheckCliCommand> logger) : ICliRunWi
         InstallCheck check = new PatchApplier(PatchFile.Open(this.Patch.FullName), this.Install.FullName).Check(new ApplyOptions { Logger = logger });
         foreach (string name in check.SkippedComponents)
         {
-            logger.LogInformation("{Name}: not installed", name);
+            logger.LogInformation("{Name:l}: not installed", name);
         }
 
         if (check.CanApply)
         {
-            logger.LogInformation("{DirectoryInfo} matches {AMixOfTheKnownSources}; the patch applies", this.Install, check.Variant ?? "a mix of the known sources");
+            logger.LogInformation("{DirectoryInfo:l} matches {Sources:l}; the patch applies", this.Install, check.Variant ?? "a mix of the known sources");
             return 0;
         }
 
-        logger.LogWarning("the patch does not apply to {DirectoryInfo}:\n  {Join}", this.Install, string.Join("\n  ", check.Problems));
+        logger.LogWarning("the patch does not apply to {DirectoryInfo:l}:\n  {Problems:l}", this.Install, string.Join("\n  ", check.Problems));
         return 1;
     }
 }

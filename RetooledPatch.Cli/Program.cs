@@ -43,12 +43,12 @@ internal static class Program
             {
                 foreach (ParseError error in parse.Errors)
                 {
-                    Log.Error("Parse error: {ErrorMessage}", error.Message);
+                    Log.Error("Parse error: {ErrorMessage:l}", error.Message);
                 }
 
                 Command command = parse.CommandResult.Command;
                 string name = command.Parents.Any() ? $"retooled-patch {command.Name}" : "retooled-patch";
-                Log.Fatal("To see the options, run '{Name} --help'", name);
+                Log.Fatal("To see the options, run '{Name:l} --help'", name);
                 return USAGE_ERROR;
             }
 

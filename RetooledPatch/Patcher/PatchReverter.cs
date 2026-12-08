@@ -84,6 +84,6 @@ public static class PatchReverter
         }
 
         Directory.Delete(Full(InstallJournal.DIRECTORY), true);
-        logger.LogInformation("Reverted {Install}: restored {Restored} stock files, deleted {Deleted} retooled files", install, restored, deleted);
+        logger.LogInformation("Reverted {Install:l}: restored {Restored} stock files, deleted {Deleted} retooled files", install, restored, deleted);
     }
 }

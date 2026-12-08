@@ -309,10 +309,10 @@ public sealed class PatchApplier(PatchFile patch, string install)
 
         foreach (string name in check.SkippedComponents)
         {
-            options.Logger.LogInformation("skip {Name}: not installed", name);
+            options.Logger.LogInformation("Skip {Name:l}: not installed", name);
         }
 
-        options.Logger.LogInformation("Install matches {Source}", check.Variant ?? "a mix of the known sources");
+        options.Logger.LogInformation("Install matches {Source:l}", check.Variant ?? "a mix of the known sources");
 
         bool inPlace = options.OutputDirectory is null;
         // read before the build's buildID file replaces the stock one
@@ -366,11 +366,11 @@ public sealed class PatchApplier(PatchFile patch, string install)
 
         if (inPlace)
         {
-            options.Logger.LogInformation("Patched {Install} in place", this.install);
+            options.Logger.LogInformation("Patched {Install:l} in place", this.install);
         }
         else
         {
-            options.Logger.LogInformation("Wrote {Root}", root);
+            options.Logger.LogInformation("Wrote {Root:l}", root);
         }
 
         return check;

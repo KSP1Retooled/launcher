@@ -77,7 +77,7 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
         Directory.Delete(staging, true);
         Directory.Delete(Full(InstallJournal.TRANSACTION_DIRECTORY), true);
         int removed = journal.Files.Count(f => f.Action == JournalAction.REMOVED);
-        logger.LogInformation("Moved {FilesCount} files into the install, removed {Removed} stock files (originals kept in {OriginalDirectory})", journal.Files.Count - removed, removed, InstallJournal.ORIGINAL_DIRECTORY);
+        logger.LogInformation("Moved {FilesCount} files into the install, removed {Removed} stock files (originals kept in {OriginalDirectory:l})", journal.Files.Count - removed, removed, InstallJournal.ORIGINAL_DIRECTORY);
     }
 
     private void Plan(List<OutputFile> staged, IEnumerable<string> remove, List<string> directories)
@@ -144,7 +144,7 @@ internal sealed class InstallCommit(string install, InstallJournal journal, Dict
             File.WriteAllText(staged, settings);
             files.Delete(Full(GameSettingsFile.FILE_NAME));
             files.Move(staged, Full(GameSettingsFile.FILE_NAME));
-            logger.LogInformation("Set LANGUAGE = {Language} in {FileName}", language, GameSettingsFile.FILE_NAME);
+            logger.LogInformation("Set LANGUAGE = {Language:l} in {FileName:l}", language, GameSettingsFile.FILE_NAME);
         }
 
         // last, so a rollback that stops short leaves the journal saying the apply didn't finish

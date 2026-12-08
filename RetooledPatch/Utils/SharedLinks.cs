@@ -32,7 +32,7 @@ internal static class SharedLinks
                 if (info.LinkTarget is null) continue;
 
                 string target = Materialize(info);
-                logger.LogInformation("Unshared {Replace}: copied it from {Target}, which it was linked to", Path.GetRelativePath(install, current).Replace('\\', '/'), target);
+                logger.LogInformation("Unshared {Replace:l}: copied it from {Target:l}, which it was linked to", Path.GetRelativePath(install, current).Replace('\\', '/'), target);
             }
         }
     }

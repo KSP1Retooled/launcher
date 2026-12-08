@@ -96,8 +96,8 @@ public sealed class BuildCliCommand(ILogger<BuildCliCommand> logger) : ICliRunWi
 
         string report = Path.ChangeExtension(path, ".report.txt");
         File.WriteAllText(report, built.Report);
-        logger.LogInformation("Build report: {Report}", built.Report);
-        logger.LogInformation("Report: {Report}", report);
+        logger.LogInformation("Build report: {Report:l}", built.Report);
+        logger.LogInformation("Report: {Report:l}", report);
         return 0;
     }
 

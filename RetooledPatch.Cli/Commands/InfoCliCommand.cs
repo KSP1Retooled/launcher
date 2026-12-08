@@ -16,18 +16,18 @@ public sealed class InfoCliCommand(ILogger<InfoCliCommand> logger) : ICliRunWith
     public int Run()
     {
         PatchManifest m = PatchFile.Open(this.Patch.FullName).Manifest;
-        logger.LogInformation("Patch file: {PatchFile}", PatchFile.Describe(m));
+        logger.LogInformation("Patch file: {PatchFile:l}", PatchFile.Describe(m));
         foreach (Variant variant in m.Variants)
         {
             HashSet<int> files = [..variant.Files];
             int alternatives = m.Outputs.Count(x => x.Recipes.FindIndex(r => r.Inputs().All(files.Contains)) > 0);
-            logger.LogInformation("  source {VariantId}: {FilesCount} stock files, {Alternatives} outputs use a recipe of its own",
+            logger.LogInformation("  source {VariantId:l}: {FilesCount} stock files, {Alternatives} outputs use a recipe of its own",
                                   variant.Id, variant.Files.Count, alternatives);
         }
 
         foreach (string path in m.CopiedPaths)
         {
-            logger.LogInformation("  copied whole: {Path}", path);
+            logger.LogInformation("  copied whole: {Path:l}", path);
         }
 
         foreach (Section section in m.Sections)
@@ -38,7 +38,7 @@ public sealed class InfoCliCommand(ILogger<InfoCliCommand> logger) : ICliRunWith
 
         foreach (Component component in m.Components)
         {
-            logger.LogInformation("  component {ComponentName}: {Count} outputs, removes {RemoveCount} stock files",
+            logger.LogInformation("  component {ComponentName:l}: {Count} outputs, removes {RemoveCount} stock files",
                                   component.Name, m.Outputs.Count(x => m.Components[x.Component] == component), component.Remove.Count);
         }
 
