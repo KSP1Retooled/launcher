@@ -15,6 +15,18 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Has to come first: the installer starts the app with hook arguments, and the process exits inside Run().
+        // Elsewhere, replacing the app can need an admin prompt, which should not appear unasked at every start.
+        VelopackApp velopack = VelopackApp.Build().SetAutoApplyOnStartup(OperatingSystem.IsWindows());
+
+        // Only Windows has an uninstaller to run hooks
+        if (OperatingSystem.IsWindows())
+        {
+            velopack.OnBeforeUninstallFastCallback(_ => RemoveData());
+        }
+
+        velopack.Run();
+
         IConfigurationRoot configuration = new ConfigurationBuilder()
                                           .SetBasePath(AppContext.BaseDirectory)
                                           .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -34,18 +46,6 @@ internal static class Program
 
         try
         {
-            // Has to come first: the installer starts the app with hook arguments, and the process exits inside Run().
-            // Elsewhere, replacing the app can need an admin prompt, which should not appear unasked at every start.
-            VelopackApp velopack = VelopackApp.Build().SetAutoApplyOnStartup(OperatingSystem.IsWindows());
-
-            // Only Windows has an uninstaller to run hooks
-            if (OperatingSystem.IsWindows())
-            {
-                velopack.OnBeforeUninstallFastCallback(_ => RemoveData());
-            }
-
-            velopack.Run();
-
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception e)
