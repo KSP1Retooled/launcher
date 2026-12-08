@@ -25,16 +25,16 @@
                     <TextBlock Grid.Column="0"
                                Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
                                Opacity="0.7"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1"
                                Text="{Binding Level}"
                                Foreground="{Binding LevelBrush}"
                                FontWeight="Bold"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                     <TextBlock Grid.Column="2"
                                Text="{Binding Message}"
                                TextWrapping="Wrap"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                 </Grid>
             </ToggleButton>
 
@@ -49,16 +49,16 @@
                     <TextBlock Grid.Column="0"
                                Text="{Binding Timestamp, Converter={StaticResource TimestampConverter}}"
                                Opacity="0.7"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1"
                                Text="{Binding Level}"
                                Foreground="{Binding LevelBrush}"
                                FontWeight="Bold"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                     <TextBlock Grid.Column="2"
                                Text="{Binding Message}"
                                TextWrapping="Wrap"
-                               VerticalAlignment="Center" />
+                               VerticalAlignment="Top" />
                 </Grid>
             </ContentControl>
 

@@ -108,15 +108,12 @@
 
         <!-- log -->
         <Expander DockPanel.Dock="Bottom" Header="Log" Margin="0,12,0,0" HorizontalAlignment="Stretch">
-            <ListBox ItemsSource="{Binding LogBuffer}" HorizontalAlignment="Stretch">
-                <ListBox.Styles>
-                    <Style Selector="ListBoxItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0" />
-                        <Setter Property="MinHeight" Value="0" />
-                    </Style>
-                </ListBox.Styles>
-            </ListBox>
+            <ScrollViewer x:Name="LogScrollViewer"
+                          Height="140"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding LogBuffer}" />
+            </ScrollViewer>
         </Expander>
 
         <!-- releases -->
