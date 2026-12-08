@@ -37,9 +37,17 @@ internal static class Program
 #endif
                                           .Build();
 
-        // Make sure the log path points to the app directory
         string logPath = configuration[SERILOG_LOG_PATH_PROPERTY] ?? Path.Combine("logs", "log-.txt");
-        configuration[SERILOG_LOG_PATH_PROPERTY] = Path.Combine(AppContext.BaseDirectory, logPath);
+        if (OperatingSystem.IsMacOS())
+        {
+            // On MacOS, put the logs in the app data directory
+            configuration[SERILOG_LOG_PATH_PROPERTY] = Path.Combine(LauncherInfo.DataDirectory, logPath);
+        }
+        else
+        {
+            // On Windows and Linux, put the logs in the app directory
+            configuration[SERILOG_LOG_PATH_PROPERTY] = Path.Combine(AppContext.BaseDirectory, logPath);
+        }
 
         Log.Logger = new LoggerConfiguration()
                     .ReadFrom.Configuration(configuration)
