@@ -34,6 +34,7 @@
         <PackageReference Include="MarkView.Avalonia" Version="12.5.0" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
         <PackageReference Include="ObservableCollections" Version="3.3.4" />
         <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
         <PackageReference Include="Serilog.Settings.Configuration" Version="11.0.1" />

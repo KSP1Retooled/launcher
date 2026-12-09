@@ -2,6 +2,7 @@
 using KSP.Retooled.Launcher.App.ViewModels.Controls;
 using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
 using KSP.Retooled.Launcher.App.ViewModels.Windows;
+using KSP.Retooled.Launcher.App.Views.Windows;
 using KSP.Retooled.Launcher.Services;
 using KSP.Retooled.Launcher.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,19 @@ internal static class ServiceCollectionExtensions
             {
                 builder.AddSerilog(Log.Logger);
             });
+        }
+
+        public IServiceCollection AddRetooledHttpClients()
+        {
+            return serviceCollection.AddHttpClient<MainViewModel>(client =>
+                                     {
+                                         client.Timeout = TimeSpan.FromMinutes(30);
+                                     })
+                                    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                                     {
+                                         ConnectTimeout = TimeSpan.FromSeconds(15)
+                                     })
+                                    .Services;
         }
     }
 }

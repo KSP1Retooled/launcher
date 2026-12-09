@@ -33,10 +33,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly ILoggerFactory loggerFactory;
 
     // a short connect timeout, so an unreachable GitHub turns to the mirror quickly
-    private readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) })
-    {
-        Timeout = TimeSpan.FromMinutes(30)
-    };
+    private readonly HttpClient http;
 
     private readonly GitHubMetadataCache metadata = new(Path.Combine(LauncherInfo.DataDirectory, "metadata"));
     private readonly LauncherSettings settings;
@@ -46,7 +43,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
     private CancellationTokenSource? releaseRefresh;
 
-    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer)
+    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer, HttpClient http)
     {
         this.settings = settings;
         this.loggerFactory = loggerFactory;
@@ -54,6 +51,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.dialogService = dialogService;
         this.webLauncherService = webLauncherService;
         this.LogBuffer = logBuffer.LogBuffer;
+        this.http = http;
 
         this.updater = new LauncherUpdater(this.token);
         this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);

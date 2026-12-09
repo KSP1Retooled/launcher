@@ -30,7 +30,8 @@ internal static class Program
         "MinimumLevel": {
           "Default": "Information",
           "Override": {
-            "Avalonia": "Warning"
+            "Avalonia": "Warning",
+            "System.Net.Http": "Warning"
           }
         },
         "WriteTo": [
