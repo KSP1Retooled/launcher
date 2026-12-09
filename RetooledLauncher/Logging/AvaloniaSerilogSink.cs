@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Concurrent;
+using System.ComponentModel;
 using Avalonia.Logging;
 
 using AvaloniaLevel = Avalonia.Logging.LogEventLevel;
@@ -8,8 +9,10 @@ namespace KSP.Retooled.Launcher.App.Logging;
 
 internal sealed class AvaloniaSerilogSink : ILogSink
 {
+    private static readonly ConcurrentDictionary<string, Serilog.ILogger> Loggers = [];
+
     /// <inheritdoc />
-    public bool IsEnabled(AvaloniaLevel level, string area) => Serilog.Log.Logger.IsEnabled(level.SerilogLevel);
+    public bool IsEnabled(AvaloniaLevel level, string area) => GetLogger(area).IsEnabled(level.SerilogLevel);
 
     /// <inheritdoc />
     public void Log(AvaloniaLevel level, string area, object? source, string messageTemplate) => Log(level, area, source, messageTemplate, []);
@@ -17,14 +20,14 @@ internal sealed class AvaloniaSerilogSink : ILogSink
     /// <inheritdoc />
     public void Log(AvaloniaLevel level, string area, object? source, string messageTemplate, params object?[] propertyValues)
     {
-        Serilog.Log.Logger
-               .ForContext("SourceContext", $"Avalonia.{area}")
 #pragma warning disable CA2254
-                // This is a template provided by Avalonia and is intended
-                // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-               .Write(level.SerilogLevel, messageTemplate, propertyValues);
+        // This is a template provided by Avalonia and is intended
+        // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
+        GetLogger(area).Write(level.SerilogLevel, messageTemplate, propertyValues);
 #pragma warning restore CA2254
     }
+
+    private static Serilog.ILogger GetLogger(string area) => Loggers.GetOrAdd(area, a => Serilog.Log.Logger.ForContext("SourceContext", $"Avalonia.{a}"));
 }
 
 internal static class LogLevelExtensions
