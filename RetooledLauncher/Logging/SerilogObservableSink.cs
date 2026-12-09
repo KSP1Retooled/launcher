@@ -1,4 +1,4 @@
-﻿using KSP.Retooled.Launcher.Services;
+﻿using KSP.Retooled.Launcher.App.Services;
 using ObservableCollections;
 using Serilog.Core;
 using Serilog.Events;
@@ -11,7 +11,7 @@ public sealed class SerilogObservableSink : ILogEventSink, ILogBuffer, IDisposab
 
     public INotifyCollectionChangedSynchronizedViewList<LogEvent> LogBuffer { get; }
 
-    public SerilogObservableSink(int capacity = 1000)
+    public SerilogObservableSink(int capacity = 500)
     {
         this.buffer = new ObservableFixedSizeRingBuffer<LogEvent>(capacity);
         this.LogBuffer = this.buffer.ToNotifyCollectionChanged(new AvaloniaCollectionEventDispatcher());

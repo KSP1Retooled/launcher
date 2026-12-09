@@ -30,14 +30,16 @@ public sealed partial class MainWindow : Window
         if (sender is not ScrollViewer sv) return;
 
         // If the user has scrolled
-        if (MathUtils.Approximately(e.ExtentDelta.Y, 0d) && MathUtils.Approximately(e.ViewportDelta.Y, 0d))
+        if (!MathUtils.Approximately(e.OffsetDelta.Y, 0d))
         {
             // Check if within a small pixel threshold of the bottom
             double maxOffset = sv.Extent.Height - sv.Viewport.Height;
             this.isAtBottom = MathUtils.Approximately(maxOffset, sv.Offset.Y, BOTTOM_TOLERANCE);
         }
         // If content was added or resized and we were previously at the bottom
-        else if (this.isAtBottom)
+        else if (this.isAtBottom
+              && (!MathUtils.Approximately(e.ExtentDelta.Y, 0d)
+               || !MathUtils.Approximately(e.ViewportDelta.Y, 0d)))
         {
             sv.ScrollToEnd();
         }
