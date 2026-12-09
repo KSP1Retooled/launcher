@@ -5,6 +5,7 @@ using KSP.Retooled.Patch.Cli.Commands;
 using KSP.Retooled.Patch.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using Serilog.Events;
 using DotMakeCli = DotMake.CommandLine.Cli;
 
 namespace KSP.Retooled.Patch.Cli;
@@ -21,7 +22,7 @@ internal static class Program
         Console.Title = "KSP Retooled CLI";
 
         Log.Logger = new LoggerConfiguration()
-                    .WriteTo.Console()
+                    .WriteTo.Console(standardErrorFromLevel: LogEventLevel.Error)
                     .Enrich.FromLogContext()
                     .CreateLogger();
 
@@ -56,7 +57,6 @@ internal static class Program
         }
         catch (Exception e) when (e is PatchException or InvalidDataException or IOException)
         {
-            // A bad install or patch file is the user's problem to fix, so it doesn't need a stack trace.
             Log.Fatal(e, "Fatal patcher exception encountered");
             return USAGE_ERROR;
         }

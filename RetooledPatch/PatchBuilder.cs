@@ -161,7 +161,7 @@ public static partial class PatchBuilder
             return $"{s.Id} ({s.Files.Count - inBundles} files, {inBundles} in bundles)";
         });
 
-        logger.LogInformation("Target {TargetFilesCount} files ({RebuiltCount} compressed bundles rebuilt from {EntryCount} entries, {Platform:l}), sources {Join:l}",
+        logger.LogInformation("Target {TargetFilesCount} files ({RebuiltCount} compressed bundles rebuilt from {EntryCount} entries, {Platform}), sources {Join:l}",
                               targetFiles.Count, rebuilt.Count, entryCount, platform, string.Join(", ", sourceCounts));
 
         Parallel.ForEach(sources.SelectMany(s => s.Files).Concat(planned),
