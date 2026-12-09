@@ -1,4 +1,6 @@
 ﻿using KSP.Retooled.Launcher.Common;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KSP.Retooled.Patch;
 
@@ -46,5 +48,5 @@ public sealed class BuildOptions
     /// </summary>
     public IReadOnlyList<string> CopiedPaths { get; init; } = [];
 
-    public TextWriter Log { get; init; } = TextWriter.Null;
+    public ILogger Logger { get; init; } = NullLogger<BuildOptions>.Instance;
 }

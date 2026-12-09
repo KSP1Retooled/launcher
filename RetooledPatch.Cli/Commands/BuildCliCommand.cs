@@ -91,7 +91,7 @@ public sealed class BuildCliCommand(ILogger<BuildCliCommand> logger) : ICliRunWi
             Excludes       = SplitCommas(this.Excludes),
             TargetExcludes = SplitCommas(this.TargetExcludes),
             CopiedPaths    = SplitCommas(this.CopiedPaths),
-            Log            = Console.Out
+            Logger         = logger
         });
 
         string report = Path.ChangeExtension(path, ".report.txt");

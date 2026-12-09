@@ -13,6 +13,7 @@ using KSP.Retooled.Patch.Models.Manifest;
 using KSP.Retooled.Patch.Patcher;
 using KSP.Retooled.Patch.UnityFS;
 using KSP.Retooled.Patch.Utils;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32.SafeHandles;
 using ZstdSharp;
 
@@ -99,15 +100,15 @@ public static partial class PatchBuilder
 
     public static BuildResult Build(BuildOptions o)
     {
-        if (o.Sources.Count == 0)
-            throw new PatchException("no sources");
+        if (o.Sources.Count is 0) throw new PatchException("no sources");
 
-        TextWriter log = o.Log;
         string targetPath = Path.GetFullPath(o.Target);
         string outPath = Path.GetFullPath(o.Output);
         List<string> copied = [..o.CopiedPaths.Select(p => p.Replace('\\', '/').TrimEnd('/'))];
         if (copied.FirstOrDefault(p => p.IndexOfAny(['*', '?']) >= 0) is { } pattern)
+        {
             throw new PatchException($"{pattern} is a pattern: an apply copies exact paths");
+        }
 
         string[] excludes = [..DefaultExcludes, ..o.Excludes, ..copied, ..copied.Select(p => p + "/*")];
         string[] targetExcludes = [..excludes, ..o.TargetExcludes];
@@ -117,8 +118,9 @@ public static partial class PatchBuilder
         List<FileEntry> targetFiles = Walk(targetPath, targetExcludes, emptyDirectories);
         Platform platform = o.Platform ?? DetectPlatform(targetPath);
 
+        ILogger logger = o.Logger;
         using ScratchDirectory spool = ScratchDirectory.Create(outPath + ".spool");
-        BundleCache bundles = new(Path.Combine(spool.Path, "bundles"), log);
+        BundleCache bundles = new(Path.Combine(spool.Path, "bundles"), logger);
         List<SourceInstall> sources = LoadSources(o.Sources, excludes, bundles);
         foreach (SourceInstall source in sources)
         {
@@ -128,11 +130,13 @@ public static partial class PatchBuilder
         // An apply finds a bundle entry by looking for a file at one of its
         // parent paths, so a stock entry and a file in the build can't share
         // a path.
-        HashSet<string> entryPaths = new(
-            sources.SelectMany(s => s.Files)
-                   .Where(f => f.inBundle)
-                   .Select(f => f.relative),
-            StringComparer.OrdinalIgnoreCase);
+        HashSet<string> entryPaths =
+        [
+            with(StringComparer.OrdinalIgnoreCase),
+            ..sources.SelectMany(s => s.Files)
+                     .Where(f => f.inBundle)
+                     .Select(f => f.relative)
+        ];
 
         if (targetFiles.FirstOrDefault(t => entryPaths.Contains(t.relative)) is { } clash)
         {
@@ -157,15 +161,14 @@ public static partial class PatchBuilder
             return $"{s.Id} ({s.Files.Count - inBundles} files, {inBundles} in bundles)";
         });
 
-        log.WriteLine($"target {targetFiles.Count} files ({rebuilt.Count} compressed bundles "
-                    + $"rebuilt from {entryCount} entries, {platform}); "
-                    + $"sources {string.Join(", ", sourceCounts)}");
+        logger.LogInformation("Target {TargetFilesCount} files ({RebuiltCount} compressed bundles rebuilt from {EntryCount} entries, {Platform:l}), sources {Join:l}",
+                              targetFiles.Count, rebuilt.Count, entryCount, platform, string.Join(", ", sourceCounts));
 
         Parallel.ForEach(sources.SelectMany(s => s.Files).Concat(planned),
                          new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
                          f => _ = f.Hash);
 
-        log.WriteLine($"hashed in {clock.Elapsed.TotalSeconds:F0}s");
+        logger.LogInformation("Hashed in {ElapsedTotalSeconds:F0}s", clock.Elapsed.TotalSeconds);
 
         PatchManifest manifest = new() { Platform = platform, CopiedPaths = copied };
         Dictionary<(string, string), int> sourceIndex = new();
@@ -197,11 +200,10 @@ public static partial class PatchBuilder
             SourceInstall source = sources[v];
             HashSet<int> has = [..manifest.Variants[v].Files];
             List<FileEntry> pending = [..ordered.Where(t => !recipes[t].Any(r => r.Recipe.Inputs().All(has.Contains)))];
-            log.WriteLine($"{source.Id}: {ordered.Count - pending.Count} outputs reuse earlier recipes, {pending.Count} to plan");
+            logger.LogInformation("{SourceId:l}: {OrderedCount} outputs reuse earlier recipes, {PendingCount} to plan", source.Id, ordered.Count - pending.Count, pending.Count);
             if (pending.Count is 0) continue;
 
-            List<PlannedOutput> plans =
-                PlanSource(source.Files, pending, spool.Path, o.Jobs, log, clock);
+            List<PlannedOutput> plans = PlanSource(source.Files, pending, spool.Path, o.Jobs, logger, clock);
             foreach (PlannedOutput plan in plans)
             {
                 string section = Components[plan.target.component].Name + (v is 0 ? string.Empty : "@" + source.Id);
@@ -253,7 +255,7 @@ public static partial class PatchBuilder
 
         GC.Collect(2, GCCollectionMode.Forced, true, true);
         WriteFile(outPath, manifest, [..ordered.SelectMany(t => recipes[t])], o, report);
-        log.WriteLine($"wrote {outPath} ({new FileInfo(outPath).Length / 1048576.0:F1} MB) at {clock.Elapsed.TotalSeconds:F0}s");
+        logger.LogInformation("Wrote {OutPath:l} ({Length:F1} MB) at {ElapsedTotalSeconds:F0}s", outPath, new FileInfo(outPath).Length / 1048576d, clock.Elapsed.TotalSeconds);
         return new BuildResult(manifest, report.ToString());
     }
 
@@ -338,7 +340,9 @@ public static partial class PatchBuilder
         Parallel.ForEach(files, parallel, file =>
         {
             if (!BundleFile.IsBundle(file.full))
+            {
                 return;
+            }
 
             foreach ((string name, string full, long size) in bundles.Extract(file).Entries)
             {
@@ -374,16 +378,23 @@ public static partial class PatchBuilder
         Parallel.ForEach(targetFiles, parallel, file =>
         {
             if (!BundleFile.IsBundle(file.full))
+            {
                 return;
+            }
+
             // A bundle that every source has unchanged is copied as it is.
             if (byPath.All(s => Unchanged(s, file)))
+            {
                 return;
+            }
 
             // A bundle without a layout stays a file. If it is uncompressed,
             // its bytes already contain its entries unchanged, so copies from
             // the stock entries still match it.
-            if (bundles.Extract(file).Layout is { } layout)
+            if (bundles.Extract(file).BundleLayout is { } layout)
+            {
                 rebuilt[file] = layout;
+            }
         });
 
         return new Dictionary<FileEntry, BundleLayout>(rebuilt);
@@ -490,18 +501,18 @@ public static partial class PatchBuilder
     /// <summary>
     /// Plans <paramref name="targets"/> against one source's files: whole-file matches, copy runs, then diffs.
     /// </summary>
-    private static List<PlannedOutput> PlanSource(List<FileEntry> stock, List<FileEntry> targets, string spool, int jobs, TextWriter log, Stopwatch clock)
+    private static List<PlannedOutput> PlanSource(List<FileEntry> stock, List<FileEntry> targets, string spool, int jobs, ILogger logger, Stopwatch clock)
     {
         List<PlannedOutput> plans = Plan(stock, targets);
-        log.WriteLine($"  planned in {clock.Elapsed.TotalSeconds:F0}s: {plans.Count(p => p.same is not null)} unchanged, {plans.Count(p => p.reference is not null)} with a same-path reference, {plans.Count(p => p.same is null && p.reference is null)} new");
-        List<DiffJob> work = Layout(plans, stock, jobs, log);
-        log.WriteLine($"  matched copies in {clock.Elapsed.TotalSeconds:F0}s");
-        Diff(work, spool, jobs, log);
+        logger.LogInformation("Planned in {ElapsedTotalSeconds:F0}s: {UnchangedCount} unchanged, {SameCount} with a same-path reference, {NewCount} new", clock.Elapsed.TotalSeconds, plans.Count(p => p.same is not null), plans.Count(p => p.reference is not null), plans.Count(p => p.same is null && p.reference is null));
+        List<DiffJob> work = Layout(plans, stock, jobs, logger);
+        logger.LogInformation("Matched copies in {ElapsedTotalSeconds:F0}s", clock.Elapsed.TotalSeconds);
+        Diff(work, spool, jobs, logger);
 
         // Writing the patch starts zstd's workers, whose native memory the GC can't see, so nothing else will prompt it
         // to give back the gigabytes the diff workers held.
         GC.Collect();
-        log.WriteLine($"  diffed in {clock.Elapsed.TotalSeconds:F0}s");
+        logger.LogInformation("Diffed in {ElapsedTotalSeconds:F0}s", clock.Elapsed.TotalSeconds);
         return plans;
     }
 
@@ -530,7 +541,7 @@ public static partial class PatchBuilder
     /// <summary>
     /// Splits every changed output into copy runs and gaps; returns one diff job per target window with gaps.
     /// </summary>
-    private static List<DiffJob> Layout(List<PlannedOutput> plans, List<FileEntry> baseFiles, int jobs, TextWriter log)
+    private static List<DiffJob> Layout(List<PlannedOutput> plans, List<FileEntry> baseFiles, int jobs, ILogger logger)
     {
         List<PlannedOutput> changed = [..plans.Where(p => p.same is null)];
         if (changed.Count is 0) return [];
@@ -543,7 +554,7 @@ public static partial class PatchBuilder
         ];
 
         using CopyMatcher matcher = new(stock);
-        log.WriteLine($"  indexed {matcher.Count} chunks of {stock.Count} stock files");
+        logger.LogInformation("Indexed {MatcherCount} chunks of {StockCount} stock files", matcher.Count, stock.Count);
 
         ConcurrentBag<DiffJob> work = [];
         ParallelForEach(changed, jobs, plan =>
@@ -615,7 +626,7 @@ public static partial class PatchBuilder
         return new DiffJob(plan, gaps, refStart, (int)(refEnd - refStart));
     }
 
-    private static void Diff(List<DiffJob> work, string spool, int jobs, TextWriter log)
+    private static void Diff(List<DiffJob> work, string spool, int jobs, ILogger logger)
     {
         List<DiffJob> ordered = [..work.OrderByDescending(j => j.RefLength + j.GapBytes)];
         int done = 0;
@@ -680,8 +691,8 @@ public static partial class PatchBuilder
             int n = Interlocked.Increment(ref done);
             if (job.GapBytes >= 1 << 20 || n == ordered.Count)
             {
-                log.WriteLine($"  [{n}/{ordered.Count}] {output.target.relative}: {job.Gaps.Count} gaps, {job.GapBytes / 1048576.0:F1} MB -> "
-                            + $"~{estimate / 1048576.0:F2} MB ({clock.Elapsed.TotalSeconds:F1}s)");
+                logger.LogInformation("[{Amount}/{OrderedCount}] {TargetRelative:l}: {GapsCount} gaps, {ObjGapBytes:F1} MB -> ~{Estimate:F2} MB ({ElapsedTotalSeconds:F1}s)",
+                                      n, ordered.Count, output.target.relative, job.Gaps.Count, job.GapBytes / 1048576d, estimate / 1048576d, clock.Elapsed.TotalSeconds);
             }
         });
     }
@@ -866,14 +877,13 @@ public static partial class PatchBuilder
     /// The files that were extracted from a bundle, and the bundle's <see
     /// cref="BundleFile.Layout"/>.
     /// </summary>
-    private sealed record ExtractedBundle(
-        BundleLayout? Layout, List<(string Name, string Full, long Size)> Entries);
+    private sealed record ExtractedBundle(BundleLayout? BundleLayout, List<(string Name, string Full, long Size)> Entries);
 
     /// <summary>
     /// Extracts bundles into <paramref name="directory"/>, once for each
     /// distinct bundle.
     /// </summary>
-    private sealed class BundleCache(string directory, TextWriter log)
+    private sealed class BundleCache(string directory, ILogger logger)
     {
         private static readonly ExtractedBundle None = new(null, []);
         private readonly ConcurrentDictionary<string, Lazy<ExtractedBundle>> bundles = new();
@@ -895,7 +905,9 @@ public static partial class PatchBuilder
             {
                 using BundleFile? unity = BundleFile.Open(bundle.full);
                 if (unity is null)
+                {
                     return None;
+                }
 
                 Directory.CreateDirectory(into);
                 List<(string, string, long)> entries = [];
@@ -918,14 +930,16 @@ public static partial class PatchBuilder
                 finally
                 {
                     foreach (Stream output in outputs.Values)
+                    {
                         output.Dispose();
+                    }
                 }
 
                 return new ExtractedBundle(unity.Layout, entries);
             }
             catch (InvalidDataException e)
             {
-                log.WriteLine($"  not reading {bundle.relative} as a bundle: {e.Message}");
+                logger.LogError(e, "Not reading {BundleRelative:l} as a bundle", bundle.relative);
                 return None;
             }
         }
