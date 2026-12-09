@@ -3,7 +3,6 @@ using KSP.Retooled.Launcher.App.ViewModels.Controls;
 using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
 using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.App.Views.Windows;
-using KSP.Retooled.Launcher.Services;
 using KSP.Retooled.Launcher.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;

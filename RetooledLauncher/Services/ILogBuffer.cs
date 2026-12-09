@@ -2,7 +2,7 @@
 using ObservableCollections;
 using Serilog.Events;
 
-namespace KSP.Retooled.Launcher.Services;
+namespace KSP.Retooled.Launcher.App.Services;
 
 [PublicAPI]
 public interface ILogBuffer

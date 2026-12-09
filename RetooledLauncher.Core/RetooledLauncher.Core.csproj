@@ -9,15 +9,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
         <ProjectReference Include="../RetooledPatch/RetooledPatch.csproj"/>
         <InternalsVisibleTo Include="RetooledLauncher.Tests"/>
-        <ProjectReference Include="..\RetooledLauncher.Common\RetooledLauncher.Common.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0"/>
         <PackageReference Include="JetBrains.ExternalAnnotations" Version="10.2.172"/>
-        <PackageReference Include="ObservableCollections" Version="3.3.4" />
-        <PackageReference Include="Serilog" Version="4.4.2" />
     </ItemGroup>
 </Project>

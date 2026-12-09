@@ -1,6 +1,6 @@
 ﻿using JetBrains.Annotations;
 
-namespace KSP.Retooled.Launcher.Services;
+namespace KSP.Retooled.Launcher.App.Services;
 
 [PublicAPI]
 public interface IWebLauncherService
