@@ -939,7 +939,7 @@ public static partial class PatchBuilder
             }
             catch (InvalidDataException e)
             {
-                logger.LogError(e, "Not reading {BundleRelative:l} as a bundle", bundle.relative);
+                logger.LogWarning(e, "Not reading {BundleRelative:l} as a bundle", bundle.relative);
                 return None;
             }
         }

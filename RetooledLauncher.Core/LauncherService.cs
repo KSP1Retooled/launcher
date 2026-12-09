@@ -127,7 +127,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
                           or OperationCanceledException
                           or InvalidDataException)
         {
-            this.Logger.LogError(failure, "Installing {TargetTag:l} failed", target.Tag);
+            this.Logger.LogWarning(failure, "Installing {TargetTag:l} failed", target.Tag);
             if (InstallJournal.Exists(install))
             {
                 await RevertAsync(install, progress).ConfigureAwait(false);

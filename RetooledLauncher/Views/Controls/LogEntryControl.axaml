@@ -67,7 +67,6 @@
                     Margin="28,0,4,4"
                     Padding="8"
                     CornerRadius="4">
-                <!-- TODO: bundle a monospace font with the app -->
                 <TextBox Text="{Binding ExceptionDetails}"
                          IsReadOnly="True"
                          AcceptsReturn="True"

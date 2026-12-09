@@ -653,8 +653,7 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror,
-                                                                 // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-                                                                 line => this.Logger.LogInformation(line), this.metadata);
+                                                                 line => this.Logger.LogInformation("{Line:l}", line), this.metadata);
 
     private void Inspect()
     {
