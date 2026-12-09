@@ -652,8 +652,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror,
-                                                                 line => this.Logger.LogInformation("{Line:l}", line), this.metadata);
+    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror, this.Logger, this.metadata);
 
     private void Inspect()
     {

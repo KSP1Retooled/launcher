@@ -5,6 +5,7 @@ using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
+using Microsoft.Extensions.Logging.Testing;
 using Xunit;
 
 namespace KSP.Retooled.Launcher.Tests;
@@ -25,6 +26,11 @@ public sealed class MirrorTests
                                                  "name": "retooled-windows.rtpatch", "type": "attach", "id": 1, "size": 3, "digest": "sha256:ABC" }
                                              ] } ]
                                          """;
+
+    private readonly FakeLogger<MirroredReleaseSource> logger = new(FakeLogCollector.Create(new FakeLogCollectorOptions
+    {
+        OutputSink = Console.WriteLine
+    }));
 
     [Theory, InlineData("KSP1Retooled/retooled", "ksp1retooled/retooled"), InlineData("ksp1retooled/RETOOLED", "ksp1retooled/retooled"), InlineData("o/r", null)]
     public void OnlyTheDEFAULT_REPOSITORYHasAMirror(string repository, string? mirror) => Assert.Equal(mirror, LauncherInfo.MirrorOf(repository));
@@ -77,15 +83,16 @@ public sealed class MirrorTests
         FakeHttp http = new();
         http.routes[GIT_HUB_LIST] = () => throw new HttpRequestException("no route to host");
         http.Json(GIT_CODE_LIST, GIT_CODE_JSON);
-        List<string> logged = [];
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY, log: logged.Add)
+                                               .For(new HttpClient(http), LauncherInfo.DEFAULT_REPOSITORY, logger: this.logger)
                                                .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal(LauncherInfo.DEFAULT_REPOSITORY, r.Channel));
-        Assert.Contains(logged, l => l.Contains("no route to host"));
+
+        IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
+        Assert.Contains(records, record => record.Message.Contains("no route to host", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

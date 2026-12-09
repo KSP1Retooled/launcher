@@ -4,6 +4,8 @@ using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KSP.Retooled.Launcher.Releases;
 
@@ -15,7 +17,7 @@ namespace KSP.Retooled.Launcher.Releases;
 public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                           GitCodeReleaseSource gitcode,
                                           ReleaseMirror preferred = ReleaseMirror.GIT_HUB,
-                                          Action<string>? log = null) : IReleaseSource
+                                          ILogger? logger = null) : IReleaseSource
 {
     /// <summary>
     /// How long the preferred host gets to list releases before the other is asked instead.
@@ -35,6 +37,8 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     private string GitHubName => $"github.com/{github.Repository}";
 
     private string GitCodeName => $"gitcode.com/{gitcode.Repository}";
+
+    private readonly ILogger logger = logger ?? NullLogger<MirroredReleaseSource>.Instance;
 
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
@@ -56,7 +60,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                             ? $"{this.FirstName} timed out"
                             : failure.Message;
 
-        log?.Invoke($"listing releases from {this.FirstName} failed ({reason}); trying {this.SecondName}");
+        this.logger.LogInformation("Listing releases from {FirstName} failed ({Reason}); trying {SecondName}", this.FirstName, reason, this.SecondName);
         try
         {
             return await this.Second.GetReleasesAsync(cancellation).ConfigureAwait(false);
@@ -87,7 +91,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
 
         IEnumerable<HttpRequestMessage> Fallback(IEnumerable<HttpRequestMessage> requests)
         {
-            log?.Invoke($"downloading {asset.Name} from {this.FirstName} failed; trying {this.SecondName}");
+            this.logger.LogInformation("Downloading {AssetName} from {FirstName} failed; trying {SecondName}", asset.Name, this.FirstName, this.SecondName);
             foreach (HttpRequestMessage request in requests)
             {
                 yield return request;
@@ -103,7 +107,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                      string channel,
                                      string? token = null,
                                      ReleaseMirror preferred = ReleaseMirror.GIT_HUB,
-                                     Action<string>? log = null,
+                                     ILogger? logger = null,
                                      GitHubMetadataCache? cache = null)
     {
         GitHubReleaseSource github = new(http, channel, token, cache);
@@ -111,7 +115,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                    ? new MirroredReleaseSource(github,
                                                new GitCodeReleaseSource(http, channel, repository),
                                                preferred,
-                                               log)
+                                               logger)
                    : github;
     }
 
