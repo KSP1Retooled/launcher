@@ -1,10 +1,10 @@
-using System.Text;
 using Avalonia;
 using KSP.Retooled.Launcher.App.Extensions;
 using KSP.Retooled.Launcher.App.Logging;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.Configuration;
 using Serilog;
+using Serilog.Core;
 using Serilog.Events;
 using Velopack;
 
@@ -12,47 +12,6 @@ namespace KSP.Retooled.Launcher.App;
 
 internal static class Program
 {
-    /// <summary>
-    /// Log path property name
-    /// </summary>
-    private const string SERILOG_LOG_PATH_PROPERTY = "Serilog:WriteTo:0:Args:path";
-
-    /// <summary>
-    /// Default JSON app configuration
-    /// </summary>
-    private const string DEFAULT_CONFIGURATION =
-    """
-    {
-      "Serilog": {
-        "Using": [
-          "Serilog.Sinks.File"
-        ],
-        "MinimumLevel": {
-          "Default": "Information",
-          "Override": {
-            "Avalonia": "Warning",
-            "System.Net.Http": "Warning"
-          }
-        },
-        "WriteTo": [
-          {
-            "Name": "File",
-            "Args": {
-              "path": "logs/log-.txt",
-              "rollingInterval": "Day",
-              "retainedFileCountLimit": 7,
-              "fileSizeLimitBytes": 10485760,
-              "rollOnFileSizeLimit": true
-            }
-          }
-        ],
-        "Enrich": [
-          "FromLogContext"
-        ]
-      }
-    }
-    """;
-
     /// <summary>
     /// App-wide observable Serilog sink
     /// </summary>
@@ -75,23 +34,9 @@ internal static class Program
 
         // Create configuration and fix log path
         IConfiguration configuration = GetConfiguration(out Exception? configurationException);
-        string? logPath = configuration[SERILOG_LOG_PATH_PROPERTY];
-        if (logPath is not null)
-        {
-            configuration[SERILOG_LOG_PATH_PROPERTY] = Path.Combine(LauncherInfo.DataDirectory, logPath);
-        }
 
         // Setup logger
-        Log.Logger = new LoggerConfiguration()
-                    .ReadFrom.Configuration(configuration)
-                    .WriteTo.Logger(loggerConfiguration =>
-                     {
-                         loggerConfiguration.WriteTo.Sink(LogBuffer)
-                                            .Filter.ByExcluding(logEvent => logEvent.Properties.TryGetValue("SourceContext", out LogEventPropertyValue? value)
-                                                                         && value is ScalarValue { Value: string sourceContext }
-                                                                         && sourceContext.StartsWith("Avalonia.", StringComparison.OrdinalIgnoreCase));
-                     })
-                    .CreateLogger();
+        Log.Logger = CreateLogger(configuration);
 
         // If the configuration raised an exception, log it now
         if (configurationException is not null)
@@ -166,18 +111,15 @@ internal static class Program
 
         try
         {
-            // Build separately with only the default file
-            using MemoryStream defaultConfigStream = new(Encoding.UTF8.GetBytes(DEFAULT_CONFIGURATION));
-            builder = builder.AddJsonStream(defaultConfigStream);
-            configuration = builder.Build();
-
             // Rebuild with appsettings files, will override default configuration previously set
             configuration = builder.SetBasePath(AppContext.BaseDirectory)
                                    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-#if DEBUG
-                                   .AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: false)
-#endif
                                    .Build();
+#if DEBUG
+            // Try adding development environment app settings
+            configuration = builder.AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: false)
+                                   .Build();
+#endif
         }
         catch (Exception e)
         {
@@ -186,5 +128,31 @@ internal static class Program
         }
 
         return configuration;
+    }
+
+    private static Logger CreateLogger(IConfiguration configuration)
+    {
+#if DEBUG
+        string baseLogDirectory = OperatingSystem.IsWindows() ? AppContext.BaseDirectory : LauncherInfo.DataDirectory;
+#else
+        string baseLogDirectory = LauncherInfo.DataDirectory;
+#endif
+
+        return new LoggerConfiguration()
+              .ReadFrom.Configuration(configuration)
+              .Enrich.FromLogContext()
+              .WriteTo.File(path: Path.Combine(baseLogDirectory, "logs", "log-.txt"),
+                            rollingInterval: RollingInterval.Day,
+                            retainedFileCountLimit: 7,
+                            fileSizeLimitBytes: 10485760, // 10Mb
+                            rollOnFileSizeLimit: true)
+              .WriteTo.Logger(loggerConfiguration =>
+               {
+                   loggerConfiguration.WriteTo.Sink(LogBuffer)
+                                      .Filter.ByExcluding(logEvent => logEvent.Properties.TryGetValue("SourceContext", out LogEventPropertyValue? value)
+                                                                   && value is ScalarValue { Value: string sourceContext }
+                                                                   && sourceContext.StartsWith("Avalonia.", StringComparison.OrdinalIgnoreCase));
+               })
+              .CreateLogger();
     }
 }
