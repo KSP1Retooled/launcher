@@ -61,14 +61,24 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Has to come first: the installer starts the app with hook arguments, and the process exits inside Run().
+        // Elsewhere, replacing the app can need an admin prompt, which should not appear unasked at every start.
+        VelopackApp velopack = VelopackApp.Build().SetAutoApplyOnStartup(OperatingSystem.IsWindows());
+
+        // Only Windows has an uninstaller to run hooks
+        if (OperatingSystem.IsWindows())
+        {
+            velopack.OnBeforeUninstallFastCallback(_ => RemoveData());
+        }
+
+        velopack.Run();
+
         // Create configuration and fix log path
         IConfiguration configuration = GetConfiguration(out Exception? configurationException);
         string? logPath = configuration[SERILOG_LOG_PATH_PROPERTY];
         if (logPath is not null)
         {
-            configuration[SERILOG_LOG_PATH_PROPERTY] = OperatingSystem.IsMacOS()
-                                                           ? Path.Combine(LauncherInfo.DataDirectory, logPath) // On MacOS, put the logs in the app data directory
-                                                           : Path.Combine(AppContext.BaseDirectory, logPath);  // On Windows and Linux, put the logs in the app directory
+            configuration[SERILOG_LOG_PATH_PROPERTY] = Path.Combine(LauncherInfo.DataDirectory, logPath);
         }
 
         // Setup logger
@@ -91,18 +101,6 @@ internal static class Program
 
         try
         {
-            // Has to come first: the installer starts the app with hook arguments, and the process exits inside Run().
-            // Elsewhere, replacing the app can need an admin prompt, which should not appear unasked at every start.
-            VelopackApp velopack = VelopackApp.Build().SetAutoApplyOnStartup(OperatingSystem.IsWindows());
-
-            // Only Windows has an uninstaller to run hooks
-            if (OperatingSystem.IsWindows())
-            {
-                velopack.OnBeforeUninstallFastCallback(_ => RemoveData());
-            }
-
-            velopack.Run();
-
             // Run app
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
@@ -151,7 +149,7 @@ internal static class Program
         }
         catch (Exception e)
         {
-            Log.Error(e, "Error while removing application data");
+            Console.Error.WriteLine($"Velopack error while removing application data\n[{e.GetType().Name}]: {e.Message}\n{e.StackTrace}");
         }
     }
 
@@ -163,23 +161,30 @@ internal static class Program
     private static IConfiguration GetConfiguration(out Exception? configurationException)
     {
         configurationException = null;
-        ConfigurationBuilder builder = new();
+        IConfigurationBuilder builder = new ConfigurationBuilder();
+        IConfiguration configuration = builder.Build();
+
         try
         {
-            // Add default configuraiton first, json files will override it as needed
+            // Build separately with only the default file
             using MemoryStream defaultConfigStream = new(Encoding.UTF8.GetBytes(DEFAULT_CONFIGURATION));
-            return builder.SetBasePath(AppContext.BaseDirectory)
-                          .AddJsonStream(defaultConfigStream)
-                          .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
+            builder = builder.AddJsonStream(defaultConfigStream);
+            configuration = builder.Build();
+
+            // Rebuild with appsettings files, will override default configuration previously set
+            configuration = builder.SetBasePath(AppContext.BaseDirectory)
+                                   .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
 #if DEBUG
-                          .AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: true)
+                                   .AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: false)
 #endif
-                          .Build();
+                                   .Build();
         }
         catch (Exception e)
         {
+            // Cache exception for future logging
             configurationException = e;
-            return builder.Build();
         }
+
+        return configuration;
     }
 }
