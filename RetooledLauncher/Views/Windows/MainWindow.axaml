@@ -72,7 +72,7 @@
                 <Button Grid.Column="0" Width="40" Height="40"
                         ToolTip.Tip="Retooled Discord server"
                         Command="{Binding OpenDiscordCommand}">
-                    <svg:Svg Path="/Assets/Icons/Discord.svg" Stretch="Uniform"/>
+                    <svg:Svg Path="/Assets/Icons/Discord-Symbol-Blurple.svg" Stretch="Uniform"/>
                 </Button>
                 <Button Grid.Column="1" Width="40" Height="40"
                         ToolTip.Tip="Retooled issues tracker"
