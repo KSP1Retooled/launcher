@@ -27,5 +27,6 @@ Commands:
 
 Run `retooled-patch <command> --help` to see a command's options.
 
-The command exits with 0 on success and 2 for a bad command line, install or
-patch file. `check` exits with 1 if the patch doesn't apply.
+The command exits with 0 on success and 2 for a bad command line, install or  patch file.
+Other unexpected errors exit with a 1.
+`check` exits with 1 if the patch doesn't apply.

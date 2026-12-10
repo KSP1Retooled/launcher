@@ -38,6 +38,9 @@
     <Folder Name="/Solution Files/Patcher/">
         <File Path="RetooledPatch/README.md" />
     </Folder>
+    <Folder Name="/Solution Files/Tool/">
+        <File Path="RetooledPatch.Cli/README.md" />
+    </Folder>
     <Project Path="RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
     <Project Path="RetooledLauncher.Core/RetooledLauncher.Core.csproj" />
     <Project Path="RetooledLauncher.Tests/RetooledLauncher.Tests.csproj" />
