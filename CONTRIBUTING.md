@@ -5,7 +5,7 @@ changes go in a pull request.
 
 ## Getting started
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/11.0).
 
 ```sh
 dotnet build ksp1retooled-launcher.slnx
@@ -20,12 +20,14 @@ The launcher needs a stock KSP 1.12.5 install to do anything useful.
 | Project | |
 | --- | --- |
 | `RetooledLauncher` | The Avalonia UI |
+| `RetooledLauncher.Common` | Project-wide utilities|
 | `RetooledLauncher.Core` | Everything else in the launcher |
 | `RetooledPatch` | Builds, applies and reverts `.rtpatch` files |
-| `RetooledPatch.Cli` | The `retooled-patch` command |
+| `RetooledPatch.Cli` | The `retooled-patch` command line interface tool |
 
-The [launcher](RetooledLauncher/README.md) and [patch](RetooledPatch/README.md)
-READMEs describe how each one behaves. Update them when you change that behaviour.
+The [launcher](RetooledLauncher/README.md), [patcher](RetooledPatch/README.md),
+and [CLI tool](RetooledPatch.Cli/README.md) READMEs describe how each one behaves.
+Update them when you change that behaviour.
 
 ## Making a change
 
@@ -36,6 +38,8 @@ READMEs describe how each one behaves. Update them when you change that behaviou
 4. If you changed the UI, start the app and try it, because the tests don't
    cover `RetooledLauncher`.
 5. Open a pull request against `main`.
+6. Make sure to respect the code style via the [.editorconfig](./.editorconfig)
+   and [DotSettings](./ksp1retooled-launcher.sln.DotSettings)
 
 ## Licence
 

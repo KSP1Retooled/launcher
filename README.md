@@ -16,10 +16,11 @@ Looking to uninstall? Also documented on [the release page][releases].
 ## Repo Contents
 | Folder | Contents |
 | ------ | -------- |
-| [`RetooledLauncher`](RetooledLauncher/README.md)   | The UI for the launcher. |
-| `RetooledLauncher.Core`                            | The core logic for the launcher. |
-| [RetooledPatch](RetooledPatch/README.md)           | A library for building, applying, and reverting `.rtpatch` files |
-| [`RetooledPatch.Cli`](RetooledPatch.Cli/README.md) | The `retooled-patch` CLI |
+| [`RetooledLauncher`](RetooledLauncher/README.md)   | The UI for the launcher|
+| `RetooledLauncher.Common`                            | Common code for the entire project|
+| `RetooledLauncher.Core`                            | The core logic for the launcher|
+| [`RetooledPatch`](RetooledPatch/README.md)           | A library for building, applying, and reverting `.rtpatch` files |
+| [`RetooledPatch.Cli`](RetooledPatch.Cli/README.md) | The `retooled-patch` command line interface tool|
 
 ## Building
 You'll need the .NET 11 SDK, but otherwise building is just
