@@ -1,1 +1,6 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Retooled Issue
+    url: https://github.com/KSP1Retooled/retooled/issues/new/choose
+    about: >-
+      Issues with retooled itself should be filed over in the retooled repository.
