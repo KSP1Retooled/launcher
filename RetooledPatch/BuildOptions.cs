@@ -48,5 +48,12 @@ public sealed class BuildOptions
     /// </summary>
     public IReadOnlyList<string> CopiedPaths { get; init; } = [];
 
+    /// <summary>
+    /// A limit on the number of bytes that the copy matcher will read through
+    /// one span.
+    /// </summary>
+    // Exposed for testing, otherwise we would just set to 1GB.
+    internal long CopyMatchWindow { get; init; } = 1L << 30;
+
     public ILogger Logger { get; init; } = NullLogger<BuildOptions>.Instance;
 }

@@ -34,16 +34,29 @@ public static partial class PatchBuilder
         private readonly Dictionary<(UInt128 Hash, int Length), (FileEntry File, long Offset)> index = new();
 
         /// <summary>
+        /// The most bytes that the matcher reads through one span.
+        /// </summary>
+        private readonly long window;
+
+        /// <summary>
         /// Indexes stock files in order; on duplicate content the earlier file wins, so pass core files first.
         /// </summary>
-        public CopyMatcher(IReadOnlyList<FileEntry> stock)
+        public CopyMatcher(IReadOnlyList<FileEntry> stock, long window)
         {
+            // A span can't reach past 2 GB, and Unity writes .resS files larger
+            // than that, so every scan goes through spans of at most a window.
+            this.window = Math.Clamp(window, 1, int.MaxValue);
+
             List<(UInt128, int, long)>[] chunks = new List<(UInt128, int, long)>[stock.Count];
-            Parallel.For(0, stock.Count, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
+            ParallelOptions options = new() { MaxDegreeOfParallelism = Environment.ProcessorCount };
+            Parallel.For(0, stock.Count, options, i =>
             {
-                ReadOnlySpan<byte> bytes = Contents(stock[i]).Span;
+                MappedFile file = Contents(stock[i]);
                 List<(UInt128, int, long)> list = chunks[i] = [];
-                foreach ((int offset, int length) in Chunks(bytes)) list.Add((Hash(bytes.Slice(offset, length)), length, offset));
+                foreach ((long offset, int length) in Chunks(file))
+                {
+                    list.Add((Hash(file.Slice(offset, length)), length, offset));
+                }
             });
 
             for (int i = 0; i < stock.Count; i++)
@@ -64,35 +77,91 @@ public static partial class PatchBuilder
 
         public List<CopyRun> Match(FileEntry file, Func<FileEntry, bool> inScope)
         {
-            using MappedFile mapped = new(file.full, file.size);
-            ReadOnlySpan<byte> target = mapped.Span;
+            using MappedFile target = new(file.full, file.size);
             List<CopyRun> runs = [];
-            int coveredTo = 0;
-            foreach ((int offset, int length) in Chunks(target))
+            long coveredTo = 0;
+            foreach ((long offset, int length) in Chunks(target))
             {
-                if (offset + length <= coveredTo) continue;
-                if (!this.index.TryGetValue((Hash(target.Slice(offset, length)), length), out (FileEntry File, long Offset) hit) || !inScope(hit.File)) continue;
+                if (offset + length <= coveredTo)
+                    continue;
 
-                ReadOnlySpan<byte> source = Contents(hit.File).Span;
-                int sourceOffset = (int)hit.Offset;
-                if (!target.Slice(offset, length).SequenceEqual(source.Slice(sourceOffset, length))) continue;
+                ReadOnlySpan<byte> chunk = target.Slice(offset, length);
+                if (!this.index.TryGetValue((Hash(chunk), length), out (FileEntry File, long Offset) hit))
+                    continue;
+
+                if (!inScope(hit.File))
+                    continue;
+
+                MappedFile source = Contents(hit.File);
+                if (!chunk.SequenceEqual(source.Slice(hit.Offset, length)))
+                    continue;
 
                 // a chunk can straddle the end of the previous run; only the uncovered part is new
-                int start = Math.Max(offset, coveredTo), sourceStart = sourceOffset + (start - offset);
-                while (start > coveredTo && sourceStart > 0 && target[start - 1] == source[sourceStart - 1])
-                {
-                    start--;
-                    sourceStart--;
-                }
+                long start = Math.Max(offset, coveredTo);
+                long sourceStart = hit.Offset + (start - offset);
+                long limit = Math.Min(start - coveredTo, sourceStart);
+                long back = CommonSuffixLength(target, start, source, sourceStart, limit);
+                start -= back;
+                sourceStart -= back;
 
-                int end = offset + length;
-                end += target[end..].CommonPrefixLength(source[(sourceOffset + length)..]);
+                long end = offset + length;
+                end += CommonPrefixLength(target, end, source, hit.Offset + length);
 
-                if (end - start >= MIN_RUN) runs.Add(new CopyRun(start, end - start, hit.File, sourceStart));
+                if (end - start >= MIN_RUN)
+                    runs.Add(new CopyRun(start, end - start, hit.File, sourceStart));
+
                 coveredTo = end;
             }
 
             return runs;
+        }
+
+        /// <summary>
+        /// Counts the bytes from <paramref name="aOffset"/> in
+        /// <paramref name="a"/> that equal those from
+        /// <paramref name="bOffset"/> in <paramref name="b"/>.
+        /// </summary>
+        private long CommonPrefixLength(MappedFile a, long aOffset, MappedFile b, long bOffset)
+        {
+            long limit = Math.Min(a.Length - aOffset, b.Length - bOffset);
+            long matched = 0;
+            while (matched < limit)
+            {
+                int count = (int)Math.Min(this.window, limit - matched);
+                ReadOnlySpan<byte> x = a.Slice(aOffset + matched, count);
+                int n = x.CommonPrefixLength(b.Slice(bOffset + matched, count));
+                matched += n;
+                if (n < count)
+                    break;
+            }
+
+            return matched;
+        }
+
+        /// <summary>
+        /// Counts the bytes before <paramref name="aEnd"/> in
+        /// <paramref name="a"/>, up to <paramref name="limit"/>, that equal
+        /// those before <paramref name="bEnd"/> in <paramref name="b"/>.
+        /// </summary>
+        private long CommonSuffixLength(MappedFile a, long aEnd, MappedFile b, long bEnd,
+                                        long limit)
+        {
+            long matched = 0;
+            while (matched < limit)
+            {
+                int count = (int)Math.Min(this.window, limit - matched);
+                ReadOnlySpan<byte> x = a.Slice(aEnd - matched - count, count);
+                ReadOnlySpan<byte> y = b.Slice(bEnd - matched - count, count);
+                int i = count;
+                while (i > 0 && x[i - 1] == y[i - 1])
+                    i--;
+
+                matched += count - i;
+                if (i > 0)
+                    break;
+            }
+
+            return matched;
         }
 
         private MappedFile Contents(FileEntry file) => this.contents.GetOrAdd(file, f => new Lazy<MappedFile>(() => new MappedFile(f.full, f.size))).Value;
@@ -104,24 +173,37 @@ public static partial class PatchBuilder
             return new UInt128(BitConverter.ToUInt64(digest), BitConverter.ToUInt64(digest[8..]));
         }
 
-        private static List<(int Offset, int Length)> Chunks(ReadOnlySpan<byte> data)
+        /// <summary>
+        /// Cuts a file into content-defined chunks.
+        /// </summary>
+        private List<(long Offset, int Length)> Chunks(MappedFile file)
         {
-            List<(int, int)> chunks = new((data.Length / (16 << 10)) + 1);
-            int start = 0;
+            List<(long, int)> chunks = new((int)(file.Length / (16 << 10)) + 1);
+            long start = 0;
             ulong h = 0;
-            for (int i = 0; i < data.Length; i++)
+
+            // The cut state carries over from one span to the next, so the
+            // cuts are the same as one pass over the whole file would make.
+            for (long spanStart = 0; spanStart < file.Length; spanStart += this.window)
             {
-                h = (h << 1) + Gear[data[i]];
-                int length = (i - start) + 1;
-                if ((length >= MIN_CHUNK && (h & CUT_MASK) is 0) || length >= MAX_CHUNK)
+                int spanLength = (int)Math.Min(this.window, file.Length - spanStart);
+                ReadOnlySpan<byte> data = file.Slice(spanStart, spanLength);
+                for (int i = 0; i < data.Length; i++)
                 {
-                    chunks.Add((start, length));
-                    start = i + 1;
-                    h = 0;
+                    h = (h << 1) + Gear[data[i]];
+                    int length = (int)(spanStart + i - start) + 1;
+                    if ((length >= MIN_CHUNK && (h & CUT_MASK) is 0) || length >= MAX_CHUNK)
+                    {
+                        chunks.Add((start, length));
+                        start = spanStart + i + 1;
+                        h = 0;
+                    }
                 }
             }
 
-            if (start < data.Length) chunks.Add((start, data.Length - start));
+            if (start < file.Length)
+                chunks.Add((start, (int)(file.Length - start)));
+
             return chunks;
         }
 

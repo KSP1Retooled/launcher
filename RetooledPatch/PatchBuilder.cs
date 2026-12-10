@@ -203,7 +203,8 @@ public static partial class PatchBuilder
             logger.LogInformation("{SourceId:l}: {OrderedCount} outputs reuse earlier recipes, {PendingCount} to plan", source.Id, ordered.Count - pending.Count, pending.Count);
             if (pending.Count is 0) continue;
 
-            List<PlannedOutput> plans = PlanSource(source.Files, pending, spool.Path, o.Jobs, logger, clock);
+            List<PlannedOutput> plans = PlanSource(source.Files, pending, spool.Path, o.Jobs, o.CopyMatchWindow,
+                                                   logger, clock);
             foreach (PlannedOutput plan in plans)
             {
                 string section = Components[plan.target.component].Name + (v is 0 ? string.Empty : "@" + source.Id);
@@ -501,11 +502,18 @@ public static partial class PatchBuilder
     /// <summary>
     /// Plans <paramref name="targets"/> against one source's files: whole-file matches, copy runs, then diffs.
     /// </summary>
-    private static List<PlannedOutput> PlanSource(List<FileEntry> stock, List<FileEntry> targets, string spool, int jobs, ILogger logger, Stopwatch clock)
+    private static List<PlannedOutput> PlanSource(
+        List<FileEntry> stock,
+        List<FileEntry> targets,
+        string spool,
+        int jobs,
+        long copyMatchWindow,
+        ILogger logger,
+        Stopwatch clock)
     {
         List<PlannedOutput> plans = Plan(stock, targets);
         logger.LogInformation("Planned in {ElapsedTotalSeconds:F0}s: {UnchangedCount} unchanged, {SameCount} with a same-path reference, {NewCount} new", clock.Elapsed.TotalSeconds, plans.Count(p => p.same is not null), plans.Count(p => p.reference is not null), plans.Count(p => p.same is null && p.reference is null));
-        List<DiffJob> work = Layout(plans, stock, jobs, logger);
+        List<DiffJob> work = Layout(plans, stock, jobs, copyMatchWindow, logger);
         logger.LogInformation("Matched copies in {ElapsedTotalSeconds:F0}s", clock.Elapsed.TotalSeconds);
         Diff(work, spool, jobs, logger);
 
@@ -536,12 +544,20 @@ public static partial class PatchBuilder
         return plans;
     }
 
-    private static bool Indexable(FileEntry file) => file.size is >= MIN_DIFF_GAP and < int.MaxValue;
+    /// <summary>
+    /// Whether a file is large enough for the copy matcher to index or match.
+    /// </summary>
+    private static bool Indexable(FileEntry file) => file.size >= MIN_DIFF_GAP;
 
     /// <summary>
     /// Splits every changed output into copy runs and gaps; returns one diff job per target window with gaps.
     /// </summary>
-    private static List<DiffJob> Layout(List<PlannedOutput> plans, List<FileEntry> baseFiles, int jobs, ILogger logger)
+    private static List<DiffJob> Layout(
+        List<PlannedOutput> plans,
+        List<FileEntry> baseFiles,
+        int jobs,
+        long copyMatchWindow,
+        ILogger logger)
     {
         List<PlannedOutput> changed = [..plans.Where(p => p.same is null)];
         if (changed.Count is 0) return [];
@@ -553,14 +569,16 @@ public static partial class PatchBuilder
                        .ThenBy(f => f.relative, StringComparer.OrdinalIgnoreCase)
         ];
 
-        using CopyMatcher matcher = new(stock);
+        using CopyMatcher matcher = new(stock, copyMatchWindow);
         logger.LogInformation("Indexed {MatcherCount} chunks of {StockCount} stock files", matcher.Count, stock.Count);
 
         ConcurrentBag<DiffJob> work = [];
         ParallelForEach(changed, jobs, plan =>
         {
             FileEntry target = plan.target;
-            List<CopyRun> runs = Indexable(target) ? matcher.Match(target, s => InScope(s, target)) : [];
+            List<CopyRun> runs = Indexable(target)
+                ? matcher.Match(target, s => InScope(s, target))
+                : [];
 
             List<PlannedSegment?> slots = [];
             Dictionary<long, List<(int, long, int)>> windows = new();

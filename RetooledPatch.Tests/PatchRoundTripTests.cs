@@ -201,6 +201,37 @@ public sealed class PatchRoundTripTests : IDisposable
                      copies.Select(s => m.Sources[s.File!.Value].Path).Distinct().Order());
     }
 
+    /// <summary>
+    /// Copies are found the same way when the copy matcher reads files through
+    /// small spans.
+    /// </summary>
+    // The matcher reads stock and target files through spans of at most a
+    // window, because a file can be over 2 GB. A small window puts span
+    // boundaries inside both payloads that sharedassets1 copies, on both the
+    // stock and the target side.
+    [Fact]
+    public void CopiesCrossCopyMatchWindows()
+    {
+        string patch = Path.Combine(this.root, "windowed.rtpatch");
+        PatchBuilder.Build(new BuildOptions
+        {
+            Sources         = [new BuildSource { Roots = [this.Steam] }],
+            Target          = this.Build,
+            Output          = patch,
+            Level           = 3,
+            Jobs            = 2,
+            CopyMatchWindow = 100_000
+        });
+
+        PatchManifest m = PatchFile.Open(patch).Manifest;
+        OutputFile output = m.Outputs.Single(o => o.Path is "KSP_x64_Data/sharedassets1.assets.resS");
+        Assert.Equal(550_000, output.Recipes[0].Segments!.Where(s => s.Kind == SegmentKind.COPY).Sum(s => s.Length));
+
+        string applied = Path.Combine(this.root, "windowed-out");
+        new PatchApplier(PatchFile.Open(patch), this.Steam).Apply(new ApplyOptions { OutputDirectory = applied });
+        Assert.Equal(Shipped().OrderBy(p => p.Key, StringComparer.Ordinal), Tree(applied).OrderBy(p => p.Key, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void MixedInstallStillApplies()
     {
