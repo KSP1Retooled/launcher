@@ -1,10 +1,10 @@
 # RetooledPatch
 
-RetooledPatch is a .NET 10 library for turning a stock KSP 1.12.5 install into a
+RetooledPatch is a .NET 11 library for turning a stock KSP 1.12.5 install into a
 KSP Retooled release. Use `PatchApplier` when you have a `.rtpatch` file.
 Use `PatchBuilder` to create one from stock files and a Retooled release build.
 
-Run this command in your .NET 10 project directory, or add a project reference
+Run this command in your .NET 11 project directory, or add a project reference
 to `RetooledPatch/RetooledPatch.csproj` if you are working from this repository.
 
 ```sh
@@ -22,12 +22,12 @@ empty if it already exists.
 ```csharp
 using KSP.Retooled.Patch.Patcher;
 
-var patch = PatchFile.Open("retooled-windows.rtpatch");
-var applier = new PatchApplier(patch, "games/KSP");
+PatchFile patch = PatchFile.Open("retooled-windows.rtpatch");
+PatchApplier applier = new(patch, "games/KSP");
 applier.Apply(new ApplyOptions
 {
     OutputDirectory = "games/KSP-Retooled",
-    Log = Console.Out
+    Logger = NullLogger.Instance
 });
 ```
 
@@ -42,15 +42,17 @@ compatibility result before the user chooses to install, call `Check()` on the
 same `PatchApplier` before calling `Apply`.
 
 ```csharp
-var check = applier.Check();
+InstallCheck check = applier.Check();
 if (!check.CanApply)
 {
-    foreach (var problem in check.Problems)
-        Console.WriteLine(problem);
+    foreach (string problem in check.Problems)
+    {
+        logger.LogWarning("Problem: {problem:l}", problem);
+    }
     return;
 }
 
-Console.WriteLine(check.Variant ?? "Install matches multiple sources");
+logger.LogInformation("Sources: {Sources:l}", check.Variant ?? "Install matches multiple sources");
 ```
 
 `Problems` identifies missing or modified inputs. If `AlreadyPatched` is true,
@@ -63,7 +65,7 @@ progress or allow cancellation during checking and staging, pass `Progress` or
 To patch the stock directory itself, omit `OutputDirectory` from the apply call.
 
 ```csharp
-applier.Apply(new ApplyOptions { Log = Console.Out });
+applier.Apply(new ApplyOptions { Logger = NullLogger.Instance });
 ```
 
 Keep the install's `.retooled` directory. It holds the journal and the originals
@@ -74,7 +76,7 @@ use `Revert` after an interrupted in-place apply that left a journal.
 ```csharp
 using KSP.Retooled.Patch.Patcher;
 
-PatchReverter.Revert("games/KSP", log: Console.Out);
+PatchReverter.Revert("games/KSP", logger: NullLogger.Instance);
 ```
 
 ## Build a patch
@@ -87,7 +89,7 @@ stock files omitted from the target.
 ```csharp
 using KSP.Retooled.Patch;
 
-var result = PatchBuilder.Build(new BuildOptions
+BuildResult result = PatchBuilder.Build(new BuildOptions
 {
     Sources =
     [
@@ -97,7 +99,7 @@ var result = PatchBuilder.Build(new BuildOptions
     Target = "builds/retooled-windows",
     Output = "retooled-windows.rtpatch"
 });
-Console.WriteLine(result.Report);
+logger.LogInformation("Report: {Report:l}", result.Report);
 ```
 
 One `BuildSource` is enough for a single distribution. If its base game and DLC
