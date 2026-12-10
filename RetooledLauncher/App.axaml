@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Class="KSP.Retooled.Launcher.App.App"
              Name="KSP Retooled Launcher"
              RequestedThemeVariant="Default">
@@ -11,6 +12,15 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <svg:SvgImage x:Key="GitHubIcon" Source="/Assets/Icons/GitHub_Invertocat_Black.svg"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <svg:SvgImage x:Key="GitHubIcon" Source="/Assets/Icons/GitHub_Invertocat_White.svg"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <TimestampConverter x:Key="TimestampConverter" />
             <FontFamily x:Key="JetBrainsMono">
                 avares://RetooledLauncher/Assets/Fonts/JetBrainsMono#JetBrains Mono

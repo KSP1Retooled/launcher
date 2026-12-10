@@ -1,13 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mv="using:MarkView.Avalonia"
+        xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
         x:Class="KSP.Retooled.Launcher.App.Views.Windows.MainWindow"
         x:DataType="MainViewModel"
         Title="{Binding Title}"
-        Width="900"
-        Height="640"
-        MinWidth="680"
-        MinHeight="480"
+        Width="950"
+        Height="650"
+        MinWidth="700"
+        MinHeight="500"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -65,9 +66,23 @@
                         Command="{Binding CancelCommand}" />
             </Grid>
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="40,40,*,Auto" ColumnSpacing="12">
+
+                <!-- Link buttons -->
+                <Button Grid.Column="0" Width="40" Height="40"
+                        ToolTip.Tip="Retooled Discord server"
+                        Command="{Binding OpenDiscordCommand}">
+                    <svg:Svg Path="/Assets/Icons/Discord.svg" Stretch="Uniform"/>
+                </Button>
+                <Button Grid.Column="1" Width="40" Height="40"
+                        ToolTip.Tip="Retooled issues tracker"
+                        Command="{Binding OpenIssuesTrackerCommand}">
+                    <Image Source="{DynamicResource GitHubIcon}" Stretch="Uniform"/>
+                </Button>
+
                 <!-- in this row, not floating over it, so that it cannot cover a button in a narrow window -->
-                <Border Classes="toast"
+                <Border Grid.Column="2"
+                        Classes="toast"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
                         IsVisible="{Binding LauncherUpdateNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -89,7 +104,7 @@
                     </WrapPanel>
                 </Border>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
                     <Button Content="Install patch file…" Command="{Binding InstallFileCommand}" />
                     <Button Content="Uninstall" Command="{Binding UninstallCommand}" />
                     <Button Content="{Binding ActionLabel}"

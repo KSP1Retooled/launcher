@@ -600,6 +600,18 @@ public sealed partial class MainViewModel : ViewModelBase
         this.DownloadedLauncher = null;
     }
 
+    [RelayCommand]
+    private async Task OpenDiscord()
+    {
+        await this.webLauncherService.OpenUrlAsync("https://discord.gg/U9nbBsAnv6");
+    }
+
+    [RelayCommand]
+    private async Task OpenIssuesTracker()
+    {
+        await this.webLauncherService.OpenUrlAsync("https://github.com/KSP1Retooled/retooled/issues");
+    }
+
     private async Task RunAsync(string what, Func<LauncherService, IProgress<LauncherProgress>, CancellationToken, Task<InstallInfo>> work)
     {
         this.IsBusy                = true;

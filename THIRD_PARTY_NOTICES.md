@@ -114,6 +114,12 @@ RetooledLauncher and RetooledPatch.CLI use Serilog (NuGet package `Serilog`, htt
 which is licensed under the Apache-2.0 license.
 A copy of the license is provided at the end of this file.
 
+# Svg.Skia
+
+RetooledLauncher uses Svg.Skia, through Svg.Controls.Skia.Avalonia
+(NuGet package `Svg.Controls.Skia.Avalonia`, https://github.com/wieslawsoltes/Svg.Skia),
+which is licensed under the MIT License.
+
 #   xunit.v3
 
 RetooledLauncher.Tests and RetooledPatch.Tests use  xunit.v3 (NuGet package ` xunit.v3`, https://github.com/xunit/xunit),
