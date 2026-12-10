@@ -17,6 +17,15 @@ internal static class Program
     /// </summary>
     internal static SerilogObservableSink LogBuffer { get; } = new();
 
+#if DEBUG
+    internal static DirectoryInfo LogsDirectory { get; } = new(Path.Combine(OperatingSystem.IsWindows()
+                                                                                ? AppContext.BaseDirectory
+                                                                                : LauncherInfo.DataDirectory,
+                                                                            "logs"));
+#else
+    internal static DirectoryInfo LogsDirectory { get; } = new(Path.Combine(LauncherInfo.DataDirectory, "logs"));
+#endif
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -132,16 +141,10 @@ internal static class Program
 
     private static Logger CreateLogger(IConfiguration configuration)
     {
-#if DEBUG
-        string baseLogDirectory = OperatingSystem.IsWindows() ? AppContext.BaseDirectory : LauncherInfo.DataDirectory;
-#else
-        string baseLogDirectory = LauncherInfo.DataDirectory;
-#endif
-
         return new LoggerConfiguration()
               .ReadFrom.Configuration(configuration)
               .Enrich.FromLogContext()
-              .WriteTo.File(path: Path.Combine(baseLogDirectory, "logs", "log-.txt"),
+              .WriteTo.File(path: Path.Combine(LogsDirectory.FullName, "log-.txt"),
                             rollingInterval: RollingInterval.Day,
                             retainedFileCountLimit: 7,
                             fileSizeLimitBytes: 10485760, // 10Mb

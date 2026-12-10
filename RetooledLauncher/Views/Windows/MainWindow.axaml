@@ -122,20 +122,28 @@
         </StackPanel>
 
         <!-- log -->
-        <Expander DockPanel.Dock="Bottom" Header="Log" Margin="0,12,0,0" HorizontalAlignment="Stretch">
-            <ScrollViewer x:Name="LogScrollViewer"
-                          Height="140"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding LogBuffer}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-            </ScrollViewer>
-        </Expander>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+            <Expander Grid.Column="0" Header="Log" Margin="0,12,0,0" HorizontalAlignment="Stretch">
+                <ScrollViewer x:Name="LogScrollViewer"
+                              Height="140"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding LogBuffer}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Expander>
+            <Button Grid.Column="1"
+                    Command="{Binding OpenLogFolderCommand}"
+                    Content="Open Log Folder"
+                    VerticalAlignment="Bottom"
+                    Margin="12,0,0,8"
+                    Padding="6"/>
+        </Grid>
 
         <!-- releases -->
         <Grid RowDefinitions="Auto,Auto,Auto,*"

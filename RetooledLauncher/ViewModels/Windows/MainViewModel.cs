@@ -28,7 +28,7 @@ public sealed partial class MainViewModel : ViewModelBase
 {
     private static readonly string ExecutableNames = string.Join(" or ", KspInstall.PlayerFileNames);
 
-    private readonly IWebLauncherService webLauncherService;
+    private readonly ILauncherService launcherService;
     private readonly IDialogService dialogService;
     private readonly ILoggerFactory loggerFactory;
 
@@ -43,13 +43,13 @@ public sealed partial class MainViewModel : ViewModelBase
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
     private CancellationTokenSource? releaseRefresh;
 
-    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, IWebLauncherService webLauncherService, ILogBuffer logBuffer, HttpClient http)
+    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, ILauncherService launcherService, ILogBuffer logBuffer, HttpClient http)
     {
         this.settings = settings;
         this.loggerFactory = loggerFactory;
         this.Logger = loggerFactory.CreateLogger<MainViewModel>();
         this.dialogService = dialogService;
-        this.webLauncherService = webLauncherService;
+        this.launcherService = launcherService;
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
 
@@ -567,7 +567,7 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
-        if (!await this.webLauncherService.OpenUrlAsync(release.PageUrl))
+        if (!await this.launcherService.OpenUrlAsync(release.PageUrl))
         {
             await this.dialogService.AlertAsync(this, "New launcher", $"No browser could be opened. Launcher {release.Tag} is at {release.PageUrl}");
         }
@@ -603,13 +603,19 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task OpenDiscord()
     {
-        await this.webLauncherService.OpenUrlAsync("https://discord.gg/U9nbBsAnv6");
+        await this.launcherService.OpenUrlAsync("https://discord.gg/U9nbBsAnv6");
     }
 
     [RelayCommand]
     private async Task OpenIssuesTracker()
     {
-        await this.webLauncherService.OpenUrlAsync("https://github.com/KSP1Retooled/retooled/issues");
+        await this.launcherService.OpenUrlAsync("https://github.com/KSP1Retooled/retooled/issues");
+    }
+
+    [RelayCommand]
+    private async Task OpenLogFolder()
+    {
+        await this.launcherService.OpenDirectoryAsync(Program.LogsDirectory);
     }
 
     private async Task RunAsync(string what, Func<LauncherService, IProgress<LauncherProgress>, CancellationToken, Task<InstallInfo>> work)

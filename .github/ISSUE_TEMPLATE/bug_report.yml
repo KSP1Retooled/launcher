@@ -36,6 +36,7 @@ body:
       label: Launcher log
       description: >-
         Include the launcher's log for the times the issue happened.
+        You can use the "Open Log Folder" button in the launcher, but if not possible, here are the paths:
 
         - Windows: `%APPDATA%\Retooled\Launcher\logs\`
         

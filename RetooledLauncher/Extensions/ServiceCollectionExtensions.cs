@@ -16,7 +16,7 @@ internal static class ServiceCollectionExtensions
         {
             return serviceCollection.AddSingleton(LauncherSettings.Load())
                                     .AddSingleton<ILogBuffer>(Program.LogBuffer)
-                                    .AddSingleton<IWebLauncherService, AvaloniaWebLauncherService>();
+                                    .AddSingleton<ILauncherService, AvaloniaLauncherService>();
         }
 
         public IServiceCollection AddRetooledViewModels()
