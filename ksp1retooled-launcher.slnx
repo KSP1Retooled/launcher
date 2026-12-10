@@ -7,6 +7,11 @@
     <Folder Name="/GitHub/Actions/Pack/">
         <File Path=".github/actions/pack/action.yml" />
     </Folder>
+    <Folder Name="/GitHub/Issue Templates/">
+        <File Path=".github/ISSUE_TEMPLATE/bug_report.yml" />
+        <File Path=".github/ISSUE_TEMPLATE/config.yml" />
+        <File Path=".github/ISSUE_TEMPLATE/feature_request.yml" />
+    </Folder>
     <Folder Name="/GitHub/Scripts/">
         <File Path=".github/scripts/gitcode-mirror.sh" />
         <File Path=".github/scripts/gitcode-sync.sh" />

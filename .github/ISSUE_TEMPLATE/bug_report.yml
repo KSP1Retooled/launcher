@@ -1,0 +1,50 @@
+name: Bug Report
+description: Something in the launcher isn't behaving the way it should
+type: "Bug"
+assignees:
+  - ChrisViral
+body:
+  - type: markdown
+    attributes:
+      value: |
+        So you've found something that doesn't seem to be working right.
+        We try to fix that! We will need some info first though.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the issue
+      description: |
+        What is broken? Be as detailed as you can so we can reproduce it.
+
+        Things that will help (if applicable):
+        * Screenshots showing the issue.
+        * Which OS version you are running
+        * The patch being applied if patching is the problem
+        * An install folder that specifically causes the patching issues if relevant
+      placeholder: |
+        The launcher crashes while changing settings
+
+        1. Open the settings menu
+        2. Set the launch arguments to ":(){ :|:& };:"
+        3. Save settings
+        4. ...
+
+  - type: upload
+    id: launcher-log
+    attributes:
+      label: Launcher log
+      description: >-
+        Include the launcher's log for the times the issue happened.
+
+        - Windows: `%APPDATA%\Retooled\Launcher\logs\`
+        - MacOS: `~/Library/Application Support/Retooled/Launcher/logs/`
+        - Linux: `~/.local/share/Retooled/Launcher/logs/` (if not there, check what your `$XDG_DATA_HOME` is configured to)
+    validations:
+      required: true
+
+  - type: textarea
+    id: other
+    attributes:
+      label: Other Info
+      description: Anything else that might be relevant to the report.
