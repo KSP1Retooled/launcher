@@ -38,7 +38,9 @@ body:
         Include the launcher's log for the times the issue happened.
 
         - Windows: `%APPDATA%\Retooled\Launcher\logs\`
+        
         - MacOS: `~/Library/Application Support/Retooled/Launcher/logs/`
+        
         - Linux: `~/.local/share/Retooled/Launcher/logs/` (if not there, check what your `$XDG_DATA_HOME` is configured to)
     validations:
       required: true
