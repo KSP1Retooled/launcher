@@ -1,5 +1,7 @@
 # KSP Retooled launcher
 
+<a href="https://discord.gg/fF2pWrKAts" rel="nofollow"><img src="https://badgen.net/discord/online-members/fF2pWrKAts?icon=discord"></a>
+
 This repo is the desktop launcher and patcher for KSP retooled.
 
 Just looking to install the launcher? Download the installer from the links below:
