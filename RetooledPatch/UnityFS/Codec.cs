@@ -68,15 +68,23 @@ internal static class Codec
     /// <summary>
     /// A stream of the bytes that an LZMA block holds once decompressed.
     /// </summary>
-    public static Stream OpenLzma(byte[] compressed, long size)
+    public static Stream OpenLzma(byte[] compressed, long size) =>
+        OpenLzma(new MemoryStream(compressed), (uint)compressed.Length, size);
+
+    /// <summary>
+    /// A stream of the bytes that the LZMA block of <paramref name="compressedSize"/> bytes at the position of
+    /// <paramref name="source"/> holds once decompressed. The block is read straight into the .lzma buffer, without a
+    /// separate copy of the block.
+    /// </summary>
+    public static Stream OpenLzma(Stream source, uint compressedSize, long size)
     {
-        if (compressed.Length < LZMA_PROPERTIES_SIZE)
+        if (compressedSize < LZMA_PROPERTIES_SIZE)
             throw new InvalidDataException("LZMA block is too short");
 
-        byte[] alone = new byte[compressed.Length + LZMA_ALONE_HEADER_SIZE - LZMA_PROPERTIES_SIZE];
-        compressed.AsSpan(0, LZMA_PROPERTIES_SIZE).CopyTo(alone);
+        byte[] alone = new byte[compressedSize + LZMA_ALONE_HEADER_SIZE - LZMA_PROPERTIES_SIZE];
+        source.ReadExactly(alone, 0, LZMA_PROPERTIES_SIZE);
         BinaryPrimitives.WriteInt64LittleEndian(alone.AsSpan(LZMA_PROPERTIES_SIZE), size);
-        compressed.AsSpan(LZMA_PROPERTIES_SIZE).CopyTo(alone.AsSpan(LZMA_ALONE_HEADER_SIZE));
+        source.ReadExactly(alone, LZMA_ALONE_HEADER_SIZE, alone.Length - LZMA_ALONE_HEADER_SIZE);
         LzmaAloneDecompressStream lzma = new(new MemoryStream(alone), null!, false);
         return new LzmaErrors(lzma);
     }

@@ -428,6 +428,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
         // Maps each entry output of a rebuilt bundle to the file that holds the
         // entry's bytes.
         Dictionary<string, string> entryFiles = new(StringComparer.Ordinal);
+        SegmentBuffers buffers = new();
         try
         {
             // Check extracted every bundle entry whose hash matched a source,
@@ -512,7 +513,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
                     {
                         foreach (Segment segment in recipe.Segments ?? [])
                         {
-                            WriteSegment(segment, section, Handle, hashing);
+                            WriteSegment(segment, section, Handle, hashing, buffers);
                         }
 
                         if (hashing.Length != output.Size || Convert.ToHexStringLower(hashing.Hash()) != output.Sha256)
@@ -575,18 +576,18 @@ public sealed class PatchApplier(PatchFile patch, string install)
         }
     }
 
-    private static void WriteSegment(Segment segment, SectionReader? section, Func<int, SafeFileHandle> handle, Stream output)
+    private static void WriteSegment(Segment segment, SectionReader? section, Func<int, SafeFileHandle> handle, Stream output, SegmentBuffers buffers)
     {
         if (segment.ArchiveBytes > 0 && section is null) throw new InvalidDataException("a recipe with blobs has no section");
 
         switch (segment.Kind)
         {
             case SegmentKind.COPY:
-                CopyRange(handle(segment.File!.Value), segment.Offset!.Value, segment.Length, output);
+                CopyRange(handle(segment.File!.Value), segment.Offset!.Value, segment.Length, output, buffers.Copy);
                 break;
 
             case SegmentKind.LITERAL:
-                byte[] buffer = new byte[(int)Math.Min(segment.Length, 1 << 20)];
+                byte[] buffer = buffers.Copy;
                 for (long left = segment.Length; left > 0;)
                 {
                     int n = (int)Math.Min(buffer.Length, left);
@@ -598,15 +599,15 @@ public sealed class PatchApplier(PatchFile patch, string install)
                 break;
 
             case SegmentKind.BS_DIFF:
-                byte[] reference = new byte[segment.Refs!.Sum(r => r.Length)];
+                Span<byte> reference = SegmentBuffers.Get(ref buffers.Reference, (int)segment.Refs!.Sum(r => r.Length));
                 int at = 0;
                 foreach (Extent extent in segment.Refs!)
                 {
-                    RandomAccess.Read(handle(extent.File), reference.AsSpan(at, (int)extent.Length), extent.Offset);
+                    RandomAccess.Read(handle(extent.File), reference.Slice(at, (int)extent.Length), extent.Offset);
                     at += (int)extent.Length;
                 }
 
-                byte[] patch = new byte[segment.Blob!.Value];
+                Span<byte> patch = SegmentBuffers.Get(ref buffers.Patch, (int)segment.Blob!.Value);
                 section!.Read(patch);
                 long before = output.Position;
                 BsPatch.Apply(reference, patch, output);
@@ -629,9 +630,8 @@ public sealed class PatchApplier(PatchFile patch, string install)
         return full;
     }
 
-    private static void CopyRange(SafeFileHandle source, long offset, long length, Stream output)
+    private static void CopyRange(SafeFileHandle source, long offset, long length, Stream output, byte[] buffer)
     {
-        byte[] buffer = new byte[(int)Math.Min(length, 1 << 20)];
         while (length > 0)
         {
             int n = RandomAccess.Read(source, buffer.AsSpan(0, (int)Math.Min(buffer.Length, length)), offset);
@@ -651,6 +651,23 @@ public sealed class PatchApplier(PatchFile patch, string install)
                                  | UnixFileMode.UserExecute
                                  | UnixFileMode.GroupExecute
                                  | UnixFileMode.OtherExecute);
+    }
+
+    /// <summary>
+    /// Buffers that every segment of one apply reuses. A patch can have over a thousand bsdiff segments of up to
+    /// 100 MB each. When the applier allocated a new array for each one, the process grew to several GB.
+    /// </summary>
+    private sealed class SegmentBuffers
+    {
+        public readonly byte[] Copy = new byte[1 << 20];
+        public byte[] Reference = [], Patch = [];
+
+        public static Span<byte> Get(ref byte[] buffer, int length)
+        {
+            if (buffer.Length < length) buffer = GC.AllocateUninitializedArray<byte>(length);
+
+            return buffer.AsSpan(0, length);
+        }
     }
 
     public static string Sha256Hex(string path)
