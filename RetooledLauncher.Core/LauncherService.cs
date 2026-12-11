@@ -273,12 +273,21 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
     {
         return Task.Run(() =>
                         {
-                            new PatchApplier(patch, install).Apply(new ApplyOptions
+                            try
                             {
-                                Logger       = this.Logger,
-                                Progress     = Forward(progress, release.Tag),
-                                Cancellation = cancellation
-                            });
+                                new PatchApplier(patch, install).Apply(new ApplyOptions
+                                {
+                                    Logger       = this.Logger,
+                                    Progress     = Forward(progress, release.Tag),
+                                    Cancellation = cancellation
+                                });
+                            }
+                            finally
+                            {
+                                // After an apply, the runtime holds several GB of free heap and pooled arrays. It only
+                                // returns them to the OS after an aggressive collection.
+                                GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+                            }
 
                             release.Installed = DateTime.UtcNow;
                             KspInstall.WriteMarker(install, release);
