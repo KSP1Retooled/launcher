@@ -578,7 +578,8 @@ public sealed class PatchApplier(PatchFile patch, string install)
 
     private static void WriteSegment(Segment segment, SectionReader? section, Func<int, SafeFileHandle> handle, Stream output, SegmentBuffers buffers)
     {
-        if (segment.ArchiveBytes > 0 && section is null) throw new InvalidDataException("a recipe with blobs has no section");
+        if (segment.ArchiveBytes > 0 && section is null)
+            throw new InvalidDataException("a recipe with blobs has no section");
 
         switch (segment.Kind)
         {
@@ -653,18 +654,22 @@ public sealed class PatchApplier(PatchFile patch, string install)
                                  | UnixFileMode.OtherExecute);
     }
 
-    /// <summary>
-    /// Buffers that every segment of one apply reuses. A patch can have over a thousand bsdiff segments of up to
-    /// 100 MB each. When the applier allocated a new array for each one, the process grew to several GB.
-    /// </summary>
     private sealed class SegmentBuffers
     {
-        public readonly byte[] Copy = new byte[1 << 20];
-        public byte[] Reference = [], Patch = [];
+        public readonly byte[] Copy = GC.AllocateUninitializedArray<byte>(1 << 20);
+        public byte[] Reference = [];
+        public byte[] Patch = [];
 
         public static Span<byte> Get(ref byte[] buffer, int length)
         {
-            if (buffer.Length < length) buffer = GC.AllocateUninitializedArray<byte>(length);
+            if (buffer.Length < length)
+            {
+                var actual = Math.Max(length, buffer.Length * 2);
+                if (actual >= (1 << 30))
+                    actual = length;
+
+                buffer = GC.AllocateUninitializedArray<byte>(actual);
+            }
 
             return buffer.AsSpan(0, length);
         }
