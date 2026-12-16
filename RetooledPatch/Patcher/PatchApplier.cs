@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
+using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Patch.Exceptions;
 using KSP.Retooled.Patch.Install;
 using KSP.Retooled.Patch.IO;
@@ -27,6 +29,9 @@ namespace KSP.Retooled.Patch.Patcher;
 /// </summary>
 public sealed class PatchApplier(PatchFile patch, string install)
 {
+    private const int COPY_BUFFER_SIZE = 1 << 20;
+    private const int MAX_POOLED_BUFFER_SIZE = 1 << 30;
+
     private readonly string install = Path.TrimEndingDirectorySeparator(Path.GetFullPath(install));
     private readonly PatchManifest manifest = patch.Manifest;
 
@@ -428,7 +433,6 @@ public sealed class PatchApplier(PatchFile patch, string install)
         // Maps each entry output of a rebuilt bundle to the file that holds the
         // entry's bytes.
         Dictionary<string, string> entryFiles = new(StringComparer.Ordinal);
-        SegmentBuffers buffers = new();
         try
         {
             // Check extracted every bundle entry whose hash matched a source,
@@ -513,7 +517,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
                     {
                         foreach (Segment segment in recipe.Segments ?? [])
                         {
-                            WriteSegment(segment, section, Handle, hashing, buffers);
+                            WriteSegment(segment, section, Handle, hashing, ArrayPool<byte>.Shared);
                         }
 
                         if (hashing.Length != output.Size || Convert.ToHexStringLower(hashing.Hash()) != output.Sha256)
@@ -576,7 +580,12 @@ public sealed class PatchApplier(PatchFile patch, string install)
         }
     }
 
-    private static void WriteSegment(Segment segment, SectionReader? section, Func<int, SafeFileHandle> handle, Stream output, SegmentBuffers buffers)
+    private static void WriteSegment(
+        Segment segment,
+        SectionReader? section,
+        Func<int, SafeFileHandle> handle,
+        Stream output,
+        ArrayPool<byte> pool)
     {
         if (segment.ArchiveBytes > 0 && section is null)
             throw new InvalidDataException("a recipe with blobs has no section");
@@ -584,43 +593,75 @@ public sealed class PatchApplier(PatchFile patch, string install)
         switch (segment.Kind)
         {
             case SegmentKind.COPY:
-                CopyRange(handle(segment.File!.Value), segment.Offset!.Value, segment.Length, output, buffers.Copy);
+                CopyRange(
+                    handle(segment.File!.Value),
+                    segment.Offset!.Value,
+                    segment.Length,
+                    output,
+                    pool);
                 break;
 
             case SegmentKind.LITERAL:
-                byte[] buffer = buffers.Copy;
-                for (long left = segment.Length; left > 0;)
-                {
-                    int n = (int)Math.Min(buffer.Length, left);
-                    section!.Read(buffer.AsSpan(0, n));
-                    output.Write(buffer, 0, n);
-                    left -= n;
-                }
-
+                WriteLiteral(segment, section!, output, pool);
                 break;
 
             case SegmentKind.BS_DIFF:
-                Span<byte> reference = SegmentBuffers.Get(ref buffers.Reference, (int)segment.Refs!.Sum(r => r.Length));
-                int at = 0;
-                foreach (Extent extent in segment.Refs!)
-                {
-                    RandomAccess.Read(handle(extent.File), reference.Slice(at, (int)extent.Length), extent.Offset);
-                    at += (int)extent.Length;
-                }
-
-                Span<byte> patch = SegmentBuffers.Get(ref buffers.Patch, (int)segment.Blob!.Value);
-                section!.Read(patch);
-                long before = output.Position;
-                BsPatch.Apply(reference, patch, output);
-                if (output.Position - before != segment.Length)
-                {
-                    throw new PatchException($"bsdiff segment produced {output.Position - before} bytes, expected {segment.Length}");
-                }
-
+                WriteBsDiff(segment, section!, handle, output, pool);
                 break;
 
             default:
                 throw new InvalidDataException($"unknown segment kind {segment.Kind}");
+        }
+    }
+
+    private static void WriteLiteral(
+        Segment segment,
+        SectionReader section,
+        Stream output,
+        ArrayPool<byte> pool)
+    {
+        using FromArrayPool<byte> rented = pool.RentTracked(COPY_BUFFER_SIZE);
+        Span<byte> buffer = rented.AsSpan;
+
+        for (long left = segment.Length; left > 0;)
+        {
+            int n = (int)Math.Min(buffer.Length, left);
+            section.Read(buffer[..n]);
+            output.Write(buffer[..n]);
+            left -= n;
+        }
+    }
+
+    private static void WriteBsDiff(
+        Segment segment,
+        SectionReader section,
+        Func<int, SafeFileHandle> handle,
+        Stream output,
+        ArrayPool<byte> pool)
+    {
+        int referenceLength = (int)segment.Refs!.Sum(r => r.Length);
+        using FromArrayPool<byte> rentedReference = pool.RentTracked(referenceLength);
+        Span<byte> reference = rentedReference.AsSpan;
+        int at = 0;
+        foreach (Extent extent in segment.Refs!)
+        {
+            int length = (int)extent.Length;
+            ReadExactly(handle(extent.File), extent.Offset, reference.Slice(at, length));
+            at += length;
+        }
+
+        int patchLength = (int)segment.Blob!.Value;
+        using FromArrayPool<byte> rentedPatch = pool.RentTracked(patchLength);
+        Span<byte> patch = rentedPatch.AsSpan;
+        section.Read(patch);
+
+        long before = output.Position;
+        BsPatch.Apply(reference, patch, output);
+        long produced = output.Position - before;
+        if (produced != segment.Length)
+        {
+            throw new PatchException(
+                $"bsdiff segment produced {produced} bytes, expected {segment.Length}");
         }
     }
 
@@ -631,16 +672,36 @@ public sealed class PatchApplier(PatchFile patch, string install)
         return full;
     }
 
-    private static void CopyRange(SafeFileHandle source, long offset, long length, Stream output, byte[] buffer)
+    private static void CopyRange(
+        SafeFileHandle source,
+        long offset,
+        long length,
+        Stream output,
+        ArrayPool<byte> pool)
     {
+        using FromArrayPool<byte> rented = pool.RentTracked(COPY_BUFFER_SIZE);
+        Span<byte> buffer = rented.AsSpan;
+
         while (length > 0)
         {
-            int n = RandomAccess.Read(source, buffer.AsSpan(0, (int)Math.Min(buffer.Length, length)), offset);
-            if (n is 0) throw new EndOfStreamException("stock file is shorter than its manifest entry");
-
-            output.Write(buffer, 0, n);
+            int n = (int)Math.Min(buffer.Length, length);
+            ReadExactly(source, offset, buffer[..n]);
+            output.Write(buffer[..n]);
             offset += n;
             length -= n;
+        }
+    }
+
+    private static void ReadExactly(SafeFileHandle source, long offset, Span<byte> destination)
+    {
+        while (!destination.IsEmpty)
+        {
+            int n = RandomAccess.Read(source, destination, offset);
+            if (n is 0)
+                throw new EndOfStreamException("stock file is shorter than its manifest entry");
+
+            destination = destination[n..];
+            offset += n;
         }
     }
 
@@ -652,27 +713,6 @@ public sealed class PatchApplier(PatchFile patch, string install)
                                  | UnixFileMode.UserExecute
                                  | UnixFileMode.GroupExecute
                                  | UnixFileMode.OtherExecute);
-    }
-
-    private sealed class SegmentBuffers
-    {
-        public readonly byte[] Copy = GC.AllocateUninitializedArray<byte>(1 << 20);
-        public byte[] Reference = [];
-        public byte[] Patch = [];
-
-        public static Span<byte> Get(ref byte[] buffer, int length)
-        {
-            if (buffer.Length < length)
-            {
-                var actual = Math.Max(length, buffer.Length * 2);
-                if (actual >= (1 << 30))
-                    actual = length;
-
-                buffer = GC.AllocateUninitializedArray<byte>(actual);
-            }
-
-            return buffer.AsSpan(0, length);
-        }
     }
 
     public static string Sha256Hex(string path)

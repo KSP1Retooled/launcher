@@ -284,9 +284,16 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
                             }
                             finally
                             {
-                                // After an apply, the runtime holds several GB of free heap and pooled arrays. It only
-                                // returns them to the OS after an aggressive collection.
                                 GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+
+                                Task.Run(async () =>
+                                {
+                                    // ArrayPool.Shared has a time-based aging. The only way to
+                                    // reliably collect their arrays is to wait 60+s for them
+                                    // to consider collecting said arrays.
+                                    await Task.Delay(TimeSpan.FromSeconds(75));
+                                    GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+                                });
                             }
 
                             release.Installed = DateTime.UtcNow;
