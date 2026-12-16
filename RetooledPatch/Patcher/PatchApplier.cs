@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
-using KSP.Retooled.Launcher.Common;
+using KSP.Retooled.Launcher.Common.Extensions;
 using KSP.Retooled.Patch.Exceptions;
 using KSP.Retooled.Patch.Install;
 using KSP.Retooled.Patch.IO;

@@ -2,8 +2,7 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 using JetBrains.Annotations;
 
-// Copied from https://github.com/ChrisViral/ChallengeLibraries
-namespace KSP.Retooled.Launcher.Common;
+namespace KSP.Retooled.Launcher.Common.Extensions;
 
 /// <summary>
 /// Pooled array wrapper
