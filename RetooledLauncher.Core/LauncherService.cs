@@ -1,5 +1,6 @@
 using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
+using KSP.Retooled.Launcher.Common.Extensions;
 using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Launcher.Installs.Saves;
 using KSP.Retooled.Launcher.Patches;
@@ -22,6 +23,8 @@ namespace KSP.Retooled.Launcher;
 /// </summary>
 public sealed class LauncherService(IPatchProvider patches, Platform platform, ILogger<LauncherService>? logger = null)
 {
+    private static CancellationTokenSource? CleanupCancellationSource;
+
     private ILogger Logger { get; } = logger ?? NullLogger<LauncherService>.Instance;
 
     private Platform Platform { get; } = platform;
@@ -273,12 +276,40 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
     {
         return Task.Run(() =>
                         {
-                            new PatchApplier(patch, install).Apply(new ApplyOptions
+                            try
                             {
-                                Logger       = this.Logger,
-                                Progress     = Forward(progress, release.Tag),
-                                Cancellation = cancellation
-                            });
+                                if (CleanupCancellationSource is not null)
+                                {
+                                    CleanupCancellationSource.Cancel();
+                                    CleanupCancellationSource.Dispose();
+                                    CleanupCancellationSource = null;
+                                }
+
+                                new PatchApplier(patch, install).Apply(new ApplyOptions
+                                {
+                                    Logger       = this.Logger,
+                                    Progress     = Forward(progress, release.Tag),
+                                    Cancellation = cancellation
+                                });
+                            }
+                            finally
+                            {
+                                CleanupCancellationSource = new CancellationTokenSource();
+                                GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+
+                                Task cleanupTask = Task.Run(async () =>
+                                {
+                                    // ArrayPool.Shared has a time-based aging. The only way to
+                                    // reliably collect their arrays is to wait 60+s for them
+                                    // to consider collecting said arrays.
+                                    await Task.Delay(TimeSpan.FromSeconds(75), CleanupCancellationSource.Token);
+                                    GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+                                    CleanupCancellationSource.Dispose();
+                                    CleanupCancellationSource = null;
+                                }, CleanupCancellationSource.Token);
+
+                                cleanupTask.Forget();
+                            }
 
                             release.Installed = DateTime.UtcNow;
                             KspInstall.WriteMarker(install, release);

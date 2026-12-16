@@ -291,10 +291,11 @@ internal sealed class BundleFile : IDisposable
         if (block.Compression is BundleCompression.NONE)
             return new BoundedStream(this.file, block.Size);
 
+        if (block.Compression is BundleCompression.LZMA)
+            return Codec.OpenLzma(this.file, block.CompressedSize, block.Size);
+
         byte[] compressed = new byte[block.CompressedSize];
         this.file.ReadExactly(compressed);
-        if (block.Compression is BundleCompression.LZMA)
-            return Codec.OpenLzma(compressed, block.Size);
 
         return new MemoryStream(Codec.Decompress(block.Compression, compressed, (int)block.Size));
     }
