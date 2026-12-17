@@ -37,7 +37,10 @@ public sealed class SuffixSortTests
             if (bytes.Count > 8 && rng.Next(3) is 0)
             {
                 int run = rng.Next(1, 40), from = rng.Next(bytes.Count);
-                for (int i = 0; i < run; i++) bytes.Add(bytes[from + i]);
+                for (int i = 0; i < run; i++)
+                {
+                    bytes.Add(bytes[from + i]);
+                }
             }
             else
             {

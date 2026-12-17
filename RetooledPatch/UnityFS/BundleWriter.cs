@@ -69,7 +69,9 @@ internal static class BundleWriter
         long infoOffset = layout.Version >= 7 ? Align16(headerSize) : headerSize;
         long dataOffset = infoOffset + infoLength;
         if (flags.HasFlag(BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
+        {
             dataOffset = Align16(dataOffset);
+        }
 
         writer.Bytes("UnityFS\0"u8);
         writer.UInt32(layout.Version);
@@ -92,11 +94,11 @@ internal static class BundleWriter
     /// in blocks of <see cref="LZ4_BLOCK_SIZE"/> bytes, and writes the blocks
     /// to <paramref name="output"/>.
     /// </summary>
-    /// <param name="aligned">
-    /// Whether each block starts at a multiple of 16 bytes.
-    /// </param>
-    private static List<BlockRecord> CompressLz4(
-        List<string> files, bool hc, bool aligned, Stream output)
+    /// <param name="files">Files to compress</param>
+    /// <param name="hc">If HC compression should be used</param>
+    /// <param name="aligned">Whether each block starts at a multiple of 16 bytes</param>
+    /// <param name="output">Output stream</param>
+    private static List<BlockRecord> CompressLz4(List<string> files, bool hc, bool aligned, Stream output)
     {
         BundleCompression type = hc ? BundleCompression.LZ4_HC : BundleCompression.LZ4;
         List<BlockRecord> blocks = [];
@@ -121,7 +123,9 @@ internal static class BundleWriter
         {
             LZ4Block block = compressor.Receive();
             if (aligned)
+            {
                 Pad(output, Align16(output.Position));
+            }
 
             // A block that doesn't get smaller is stored uncompressed, as Unity
             // does.
@@ -159,7 +163,9 @@ internal static class BundleWriter
                 block.Length = input.ReadAtLeast(
                     block.Data.AsSpan(0, LZ4_BLOCK_SIZE), LZ4_BLOCK_SIZE, throwOnEndOfStream: false);
                 if (block.Length == 0)
+                {
                     break;
+                }
 
                 // Post can decline a block even when pending < window: Receive
                 // returns before the block's bounding count drops. SendAsync waits
@@ -175,7 +181,9 @@ internal static class BundleWriter
             }
 
             while (pending > 0)
+            {
                 WriteNext();
+            }
         }
         catch (Exception error)
         {
@@ -193,7 +201,9 @@ internal static class BundleWriter
             finally
             {
                 foreach (byte[] buffer in buffers)
+                {
                     ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
         }
 
@@ -210,8 +220,8 @@ internal static class BundleWriter
         using ConcatenatedFiles input = new(files);
         Codec.CompressLzma(input, output);
 
-        ushort flags = (ushort)((ushort)BundleCompression.LZMA | STREAMED);
-        return [new BlockRecord((uint)size, (uint)output.Length, flags, 0)];
+        const ushort FLAGS = (ushort)BundleCompression.LZMA | STREAMED;
+        return [new BlockRecord((uint)size, (uint)output.Length, FLAGS, 0)];
     }
 
     private static byte[] InfoBytes(
@@ -231,7 +241,9 @@ internal static class BundleWriter
             writer.UInt32(block.CompressedSize);
             writer.UInt16(block.Flags);
             if (aligned)
+            {
                 writer.Int64(block.Offset);
+            }
         }
 
         writer.Int32(directory.Count);
@@ -253,7 +265,9 @@ internal static class BundleWriter
     private static void Pad(Stream stream, long position)
     {
         while (stream.Position < position)
+        {
             stream.WriteByte(0);
+        }
     }
 
     private static long Align16(long position) => (position + 15) & ~15L;
@@ -312,25 +326,29 @@ internal static class BundleWriter
         {
             // An empty file reads nothing, so move on until a file has bytes
             // left or there are no files left.
-            while (count > 0)
+            if (count <= 0) return 0;
+
+            while (true)
             {
                 if (this.current is null)
                 {
                     if (this.next == files.Count)
+                    {
                         return 0;
+                    }
 
                     this.current = File.OpenRead(files[this.next++]);
                 }
 
                 int n = this.current.Read(buffer, offset, count);
                 if (n > 0)
+                {
                     return n;
+                }
 
                 this.current.Dispose();
                 this.current = null;
             }
-
-            return 0;
         }
 
         public override void Flush() { }
@@ -346,7 +364,9 @@ internal static class BundleWriter
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 this.current?.Dispose();
+            }
 
             base.Dispose(disposing);
         }

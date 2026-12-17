@@ -40,7 +40,10 @@ public sealed class SectionReader : IDisposable
         }
 
         this.skipBuffer ??= new byte[1 << 20];
-        while (this.Position < offset) Read(this.skipBuffer.AsSpan(0, (int)Math.Min(this.skipBuffer.Length, offset - this.Position)));
+        while (this.Position < offset)
+        {
+            Read(this.skipBuffer.AsSpan(0, (int)Math.Min(this.skipBuffer.Length, offset - this.Position)));
+        }
     }
 
     public void Read(Span<byte> buffer)

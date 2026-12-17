@@ -16,7 +16,9 @@ internal sealed unsafe class MappedFile : IDisposable
     public MappedFile(string path, long length)
     {
         if (length <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(length), $"{path}: cannot map {length} bytes");
+        }
 
         this.Length = length;
         this.map    = MemoryMappedFile.CreateFromFile(path, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);

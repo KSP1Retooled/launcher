@@ -19,7 +19,10 @@ internal static class FileClone
             File.CreateHardLink(Path.GetFullPath(destination), Path.GetFullPath(source));
             return true;
         }
-        catch { }
+        catch
+        {
+            // ignored
+        }
 
         return false;
     }

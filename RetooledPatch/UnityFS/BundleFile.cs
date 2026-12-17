@@ -23,7 +23,9 @@ internal sealed class BundleFile : IDisposable
         foreach (Entry entry in directory)
         {
             if (!string.IsNullOrEmpty(entry.Name))
+            {
                 this.entries.TryAdd(entry.Name, entry);
+            }
         }
     }
 
@@ -60,7 +62,9 @@ internal sealed class BundleFile : IDisposable
     public static BundleFile? Open(string path)
     {
         if (!IsBundle(path))
+        {
             return null;
+        }
 
         FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
         try
@@ -89,7 +93,9 @@ internal sealed class BundleFile : IDisposable
     public static (string Bundle, string Entry)? Split(string root, string relative)
     {
         if (File.Exists(Path.Combine(root, relative)))
+        {
             return null;
+        }
 
         // An entry name can contain '/' itself, so the bundle is the closest
         // parent path that is a file.
@@ -99,7 +105,9 @@ internal sealed class BundleFile : IDisposable
         {
             string parent = relative[..slash];
             if (File.Exists(Path.Combine(root, parent)))
+            {
                 return (parent, relative[(slash + 1)..]);
+            }
         }
 
         return null;
@@ -145,7 +153,9 @@ internal sealed class BundleFile : IDisposable
                                  && w.Entry.Offset + w.Entry.Size > block.DataOffset)
             ];
             if (inBlock.Count is 0)
+            {
                 continue;
+            }
 
             Stream data = OpenBlock(block);
             try
@@ -200,7 +210,9 @@ internal sealed class BundleFile : IDisposable
 
         int blockCount = reader.Int32();
         if (blockCount < 0)
+        {
             throw new InvalidDataException("negative block count");
+        }
 
         Block[] blocks = new Block[blockCount];
         long uncompressed = 0, next = header.DataOffset;
@@ -208,7 +220,9 @@ internal sealed class BundleFile : IDisposable
         {
             Block block = Block.Read(ref reader, header, next, uncompressed);
             if (block.FileOffset < header.DataOffset || block.FileOffset > fileLength - block.CompressedSize)
+            {
                 throw new InvalidDataException($"block {i} lies outside the file");
+            }
 
             blocks[i] = block;
             uncompressed += block.Size;
@@ -217,7 +231,9 @@ internal sealed class BundleFile : IDisposable
 
         int entryCount = reader.Int32();
         if (entryCount < 0)
+        {
             throw new InvalidDataException("negative entry count");
+        }
 
         List<Entry> directory = new(entryCount);
         for (int i = 0; i < entryCount; i++)
@@ -228,7 +244,9 @@ internal sealed class BundleFile : IDisposable
         // Anything left over means that the block records weren't the size
         // that this reader expects for the bundle's version.
         if (!reader.AtEnd)
+        {
             throw new InvalidDataException("block and directory info has unexpected bytes");
+        }
 
         return (blocks, directory);
     }
@@ -247,19 +265,25 @@ internal sealed class BundleFile : IDisposable
             .Select(b => b.Compression)
             .FirstOrDefault(c => c is not BundleCompression.NONE);
         if (compression is BundleCompression.NONE)
+        {
             return null;
+        }
 
         // The writer compresses LZMA data as one block, which Lzma.Net holds
         // in one array.
         long size = directory.Sum(e => e.Size);
         if (compression is BundleCompression.LZMA && size > Codec.MaxLzmaSize)
+        {
             return null;
+        }
 
         // Each entry is rebuilt from an output at <bundle>/<name>, so every
         // name must be unique and not empty.
         HashSet<string> names = new(StringComparer.Ordinal);
         if (!directory.All(e => !string.IsNullOrEmpty(e.Name) && names.Add(e.Name)))
+        {
             return null;
+        }
 
         BundleFlags kept = BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED
                          | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
@@ -289,10 +313,14 @@ internal sealed class BundleFile : IDisposable
     {
         this.file.Position = block.FileOffset;
         if (block.Compression is BundleCompression.NONE)
+        {
             return new BoundedStream(this.file, block.Size);
+        }
 
         if (block.Compression is BundleCompression.LZMA)
+        {
             return Codec.OpenLzma(this.file, block.CompressedSize, block.Size);
+        }
 
         byte[] compressed = new byte[block.CompressedSize];
         this.file.ReadExactly(compressed);
@@ -306,7 +334,9 @@ internal sealed class BundleFile : IDisposable
         {
             int n = input.Read(buffer, 0, (int)Math.Min(buffer.Length, count));
             if (n is 0)
+            {
                 throw new InvalidDataException("bundle block is shorter than its block info");
+            }
 
             output.Write(buffer, 0, n);
             count -= n;
@@ -356,7 +386,9 @@ internal sealed class BundleFile : IDisposable
             BundleEntryFlags flags = (BundleEntryFlags)reader.UInt32();
             string name = reader.String();
             if (offset < 0 || size < 0 || offset > uncompressed - size)
+            {
                 throw new InvalidDataException($"entry {name} lies outside the data");
+            }
 
             return new Entry(name, offset, size, flags);
         }

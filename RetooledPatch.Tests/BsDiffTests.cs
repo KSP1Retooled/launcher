@@ -31,7 +31,11 @@ public sealed class BsDiffTests
         byte[] old = Random(1, 200_000);
         List<byte> edited = [..old];
         Random rng = new(2);
-        for (int i = 0; i < 50; i++) edited[rng.Next(edited.Count)] ^= 0x5A;
+        for (int i = 0; i < 50; i++)
+        {
+            edited[rng.Next(edited.Count)] ^= 0x5A;
+        }
+
         edited.InsertRange(1000, Random(3, 300));
         edited.RemoveRange(150_000, 2000);
         int compressed = RoundTrip(old, [..edited]);
@@ -46,7 +50,11 @@ public sealed class BsDiffTests
     {
         byte[] old = new byte[100_000];
         byte[] @new = new byte[120_000];
-        for (int i = 0; i < @new.Length; i++) @new[i] = (byte)(i % 7 is 0 ? 1 : 0);
+        for (int i = 0; i < @new.Length; i++)
+        {
+            @new[i] = (byte)(i % 7 is 0 ? 1 : 0);
+        }
+
         RoundTrip(old, @new);
     }
 }
