@@ -21,7 +21,9 @@ internal ref struct BigEndianReader(ReadOnlySpan<byte> bytes)
     public ReadOnlySpan<byte> Bytes(int count)
     {
         if (count < 0 || count > this.bytes.Length - this.Position)
+        {
             throw new InvalidDataException("UnityFS data ends early");
+        }
 
         ReadOnlySpan<byte> read = this.bytes.Slice(this.Position, count);
         this.Position += count;
@@ -43,7 +45,9 @@ internal ref struct BigEndianReader(ReadOnlySpan<byte> bytes)
     {
         int length = this.bytes[this.Position..].IndexOf((byte)0);
         if (length < 0)
+        {
             throw new InvalidDataException("UnityFS string has no end");
+        }
 
         string value = Encoding.UTF8.GetString(Bytes(length));
         this.Position++;

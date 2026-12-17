@@ -24,11 +24,15 @@ internal sealed record BundleHeader(
         file.ReadExactly(bytes);
         BigEndianReader reader = new(bytes);
         if (!reader.Bytes(Signature.Length).SequenceEqual(Signature))
+        {
             throw new InvalidDataException("invalid UnityFS signature");
+        }
 
         uint version = reader.UInt32();
         if (version is < 6 or > 9)
+        {
             throw new InvalidDataException($"UnityFS version {version} is not supported");
+        }
 
         string generation = reader.String();
         string engine = reader.String();
@@ -37,17 +41,23 @@ internal sealed record BundleHeader(
         uint infoSize = reader.UInt32();
         BundleFlags flags = (BundleFlags)reader.UInt32();
         if ((flags & ~SUPPORTED_FLAGS) != 0 || !flags.HasFlag(BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED))
+        {
             throw new InvalidDataException($"UnityFS flags 0x{(uint)flags:x} are not supported");
+        }
 
         long headerEnd = version >= 7 ? Align16(reader.Position) : reader.Position;
         bool atEnd = flags.HasFlag(BundleFlags.BLOCKS_INFO_AT_END);
         long infoOffset = atEnd ? file.Length - compressedInfoSize : headerEnd;
         long dataOffset = atEnd ? headerEnd : headerEnd + compressedInfoSize;
         if (flags.HasFlag(BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START))
+        {
             dataOffset = Align16(dataOffset);
+        }
 
         if (infoOffset < 0 || infoOffset > file.Length - compressedInfoSize || infoSize > 1 << 30)
+        {
             throw new InvalidDataException("block and directory info lies outside the file");
+        }
 
         return new BundleHeader(version, generation, engine, flags, compressedInfoSize, (int)infoSize,
                                 infoOffset, dataOffset);

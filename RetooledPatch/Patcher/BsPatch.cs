@@ -88,7 +88,9 @@ public static class BsPatch
         public static Header Read(ReadOnlySpan<byte> patch)
         {
             if (patch.Length < HEADER_SIZE)
+            {
                 throw new InvalidDataException("bsdiff patch shorter than its header");
+            }
 
             long controlCount = BinaryPrimitives.ReadInt64LittleEndian(patch);
             long diffLength = BinaryPrimitives.ReadInt64LittleEndian(patch[8..]);

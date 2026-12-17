@@ -38,7 +38,9 @@ internal static class Codec
         {
             case BundleCompression.NONE:
                 if (compressed.Length != size)
+                {
                     throw new InvalidDataException("uncompressed block has the wrong size");
+                }
 
                 return compressed;
 
@@ -46,7 +48,9 @@ internal static class Codec
             case BundleCompression.LZ4_HC:
                 byte[] decoded = new byte[size];
                 if (LZ4Codec.Decode(compressed, decoded) != size)
+                {
                     throw new InvalidDataException("LZ4 block is corrupt");
+                }
 
                 return decoded;
 
@@ -55,7 +59,9 @@ internal static class Codec
                 {
                     byte[] bytes = new byte[size];
                     if (stream.ReadAtLeast(bytes, size, throwOnEndOfStream: false) != size)
+                    {
                         throw new InvalidDataException("compressed block ends early");
+                    }
 
                     return bytes;
                 }
@@ -68,8 +74,7 @@ internal static class Codec
     /// <summary>
     /// A stream of the bytes that an LZMA block holds once decompressed.
     /// </summary>
-    public static Stream OpenLzma(byte[] compressed, long size) =>
-        OpenLzma(new MemoryStream(compressed), (uint)compressed.Length, size);
+    private static Stream OpenLzma(byte[] compressed, long size) => OpenLzma(new MemoryStream(compressed), (uint)compressed.Length, size);
 
     /// <summary>
     /// A stream of the bytes that the LZMA block of <paramref name="compressedSize"/> bytes at the position of
@@ -79,13 +84,15 @@ internal static class Codec
     public static Stream OpenLzma(Stream source, uint compressedSize, long size)
     {
         if (compressedSize < LZMA_PROPERTIES_SIZE)
+        {
             throw new InvalidDataException("LZMA block is too short");
+        }
 
         byte[] alone = new byte[compressedSize + LZMA_ALONE_HEADER_SIZE - LZMA_PROPERTIES_SIZE];
         source.ReadExactly(alone, 0, LZMA_PROPERTIES_SIZE);
         BinaryPrimitives.WriteInt64LittleEndian(alone.AsSpan(LZMA_PROPERTIES_SIZE), size);
         source.ReadExactly(alone, LZMA_ALONE_HEADER_SIZE, alone.Length - LZMA_ALONE_HEADER_SIZE);
-        LzmaAloneDecompressStream lzma = new(new MemoryStream(alone), null!, false);
+        LzmaAloneDecompressStream lzma = new(new MemoryStream(alone));
         return new LzmaErrors(lzma);
     }
 
@@ -97,7 +104,9 @@ internal static class Codec
     {
         using MemoryStream alone = new();
         using (LzmaAloneCompressStream lzma = new(alone, LZMA_PRESET, true))
+        {
             input.CopyTo(lzma);
+        }
 
         // Leave out the uncompressed size, which Unity keeps in the block info.
         ReadOnlySpan<byte> bytes = alone.GetBuffer().AsSpan(0, (int)alone.Length);
@@ -161,7 +170,9 @@ internal static class Codec
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 inner.Dispose();
+            }
 
             base.Dispose(disposing);
         }

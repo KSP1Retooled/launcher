@@ -1,5 +1,4 @@
 ﻿using KSP.Retooled.Launcher.App.Services;
-using KSP.Retooled.Launcher.App.ViewModels.Controls;
 using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
 using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.Settings;

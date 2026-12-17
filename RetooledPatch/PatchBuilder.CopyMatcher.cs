@@ -72,7 +72,10 @@ public static partial class PatchBuilder
 
         public void Dispose()
         {
-            foreach (Lazy<MappedFile> mapped in this.contents.Values) mapped.Value.Dispose();
+            foreach (Lazy<MappedFile> mapped in this.contents.Values)
+            {
+                mapped.Value.Dispose();
+            }
         }
 
         public List<CopyRun> Match(FileEntry file, Func<FileEntry, bool> inScope)
@@ -83,18 +86,26 @@ public static partial class PatchBuilder
             foreach ((long offset, int length) in Chunks(target))
             {
                 if (offset + length <= coveredTo)
+                {
                     continue;
+                }
 
                 ReadOnlySpan<byte> chunk = target.Slice(offset, length);
                 if (!this.index.TryGetValue((Hash(chunk), length), out (FileEntry File, long Offset) hit))
+                {
                     continue;
+                }
 
                 if (!inScope(hit.File))
+                {
                     continue;
+                }
 
                 MappedFile source = Contents(hit.File);
                 if (!chunk.SequenceEqual(source.Slice(hit.Offset, length)))
+                {
                     continue;
+                }
 
                 // a chunk can straddle the end of the previous run; only the uncovered part is new
                 long start = Math.Max(offset, coveredTo);
@@ -108,7 +119,9 @@ public static partial class PatchBuilder
                 end += CommonPrefixLength(target, end, source, hit.Offset + length);
 
                 if (end - start >= MIN_RUN)
+                {
                     runs.Add(new CopyRun(start, end - start, hit.File, sourceStart));
+                }
 
                 coveredTo = end;
             }
@@ -132,7 +145,9 @@ public static partial class PatchBuilder
                 int n = x.CommonPrefixLength(b.Slice(bOffset + matched, count));
                 matched += n;
                 if (n < count)
+                {
                     break;
+                }
             }
 
             return matched;
@@ -154,11 +169,15 @@ public static partial class PatchBuilder
                 ReadOnlySpan<byte> y = b.Slice(bEnd - matched - count, count);
                 int i = count;
                 while (i > 0 && x[i - 1] == y[i - 1])
+                {
                     i--;
+                }
 
                 matched += count - i;
                 if (i > 0)
+                {
                     break;
+                }
             }
 
             return matched;
@@ -202,7 +221,9 @@ public static partial class PatchBuilder
             }
 
             if (start < file.Length)
+            {
                 chunks.Add((start, (int)(file.Length - start)));
+            }
 
             return chunks;
         }
@@ -211,7 +232,11 @@ public static partial class PatchBuilder
         {
             ulong[] gear = new ulong[256];
             Random rng = new(0x5EED);
-            for (int i = 0; i < gear.Length; i++) gear[i] = (ulong)rng.NextInt64() ^ ((ulong)rng.Next() << 63);
+            for (int i = 0; i < gear.Length; i++)
+            {
+                gear[i] = (ulong)rng.NextInt64() ^ ((ulong)rng.Next() << 63);
+            }
+
             return gear;
         }
     }

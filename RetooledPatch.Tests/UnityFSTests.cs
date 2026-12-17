@@ -13,10 +13,9 @@ namespace KSP.Retooled.Patch.Tests;
 /// </summary>
 public sealed class UnityFSTests : IDisposable
 {
-    private const BundleFlags Combined = BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED;
+    private const BundleFlags COMBINED = BundleFlags.BLOCKS_AND_DIRECTORY_COMBINED;
 
-    private const BundleFlags CombinedAndPadded =
-        Combined | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
+    private const BundleFlags COMBINED_AND_PADDED = COMBINED | BundleFlags.BLOCK_INFO_NEEDS_PADDING_AT_START;
 
     private readonly Dictionary<string, byte[]> entries;
     private readonly string root = Directory.CreateTempSubdirectory("retooled-unityfs-").FullName;
@@ -35,7 +34,9 @@ public sealed class UnityFSTests : IDisposable
                 byte[] run = new byte[16];
                 rng.NextBytes(run);
                 for (int j = i; j < Math.Min(size, i + 64); j++)
+                {
                     bytes[j] = run[(j - i) % 16];
+                }
             }
 
             rng.NextBytes(bytes.AsSpan(size / 3, Math.Min(size / 3, 200_000)));
@@ -50,7 +51,9 @@ public sealed class UnityFSTests : IDisposable
         };
 
         foreach ((string name, byte[] bytes) in this.entries)
+        {
             File.WriteAllBytes(this.EntryFile(name), bytes);
+        }
     }
 
     public void Dispose() => Directory.Delete(this.root, true);
@@ -94,7 +97,9 @@ public sealed class UnityFSTests : IDisposable
         AssetBundleFile bundle = new();
         bundle.Read(new AssetsFileReader(file));
         if (bundle.DataIsCompressed)
+        {
             bundle = BundleHelper.UnpackBundle(bundle);
+        }
 
         Dictionary<string, byte[]> read = [];
         foreach (AssetBundleDirectoryInfo entry in bundle.BlockAndDirInfo.DirectoryInfos)
@@ -113,7 +118,9 @@ public sealed class UnityFSTests : IDisposable
     {
         Assert.Equal(this.entries.Keys.Order(), read.Keys.Order());
         foreach ((string name, byte[] bytes) in this.entries)
+        {
             Assert.True(bytes.AsSpan().SequenceEqual(read[name]), name);
+        }
     }
 
     [Theory]
@@ -124,7 +131,7 @@ public sealed class UnityFSTests : IDisposable
     {
         string path = Path.Combine(this.root, "bundle");
 
-        BundleWriter.Write(path, this.Layout(7, compression, Combined), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(7, compression, COMBINED), this.EntryFile);
 
         AssertSameEntries(ReadAssetsTools(path));
         using BundleFile bundle = BundleFile.Open(path)!;
@@ -173,7 +180,9 @@ public sealed class UnityFSTests : IDisposable
         written.Read(new AssetsFileReader(unpacked));
         string path = Path.Combine(this.root, "bundle");
         using (FileStream file = File.Create(path))
+        {
             written.Pack(new AssetsFileWriter(file), compression, false);
+        }
 
         AssertSameEntries(ReadOurs(path));
     }
@@ -185,12 +194,12 @@ public sealed class UnityFSTests : IDisposable
     {
         string path = Path.Combine(this.root, "bundle");
 
-        BundleWriter.Write(path, this.Layout(9, compression, CombinedAndPadded), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(9, compression, COMBINED_AND_PADDED), this.EntryFile);
 
         AssertSameEntries(ReadOurs(path));
         using BundleFile bundle = BundleFile.Open(path)!;
         Assert.Equal(9u, bundle.Layout!.Version);
-        Assert.Equal(CombinedAndPadded, bundle.Layout.Flags);
+        Assert.Equal(COMBINED_AND_PADDED, bundle.Layout.Flags);
 
         // The header's flags and, with the padding flag, a data section that
         // starts at a multiple of 16.
@@ -203,7 +212,7 @@ public sealed class UnityFSTests : IDisposable
     public void AnUnknownVersionIsRejected()
     {
         string path = Path.Combine(this.root, "bundle");
-        BundleWriter.Write(path, this.Layout(7, BundleCompression.LZ4, Combined), this.EntryFile);
+        BundleWriter.Write(path, this.Layout(7, BundleCompression.LZ4, COMBINED), this.EntryFile);
         byte[] bytes = File.ReadAllBytes(path);
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), 10);
         File.WriteAllBytes(path, bytes);

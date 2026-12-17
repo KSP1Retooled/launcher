@@ -17,7 +17,9 @@ internal sealed class ScratchDirectory : IDisposable
     public static ScratchDirectory Create(string path)
     {
         if (Directory.Exists(path))
+        {
             Directory.Delete(path, true);
+        }
 
         Directory.CreateDirectory(path);
         return new ScratchDirectory(path);
@@ -32,6 +34,8 @@ internal sealed class ScratchDirectory : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(this.Path))
+        {
             Directory.Delete(this.Path, true);
+        }
     }
 }

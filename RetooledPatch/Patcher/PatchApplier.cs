@@ -30,7 +30,6 @@ namespace KSP.Retooled.Patch.Patcher;
 public sealed class PatchApplier(PatchFile patch, string install)
 {
     private const int COPY_BUFFER_SIZE = 1 << 20;
-    private const int MAX_POOLED_BUFFER_SIZE = 1 << 30;
 
     private readonly string install = Path.TrimEndingDirectorySeparator(Path.GetFullPath(install));
     private readonly PatchManifest manifest = patch.Manifest;
@@ -190,7 +189,7 @@ public sealed class PatchApplier(PatchFile patch, string install)
             // With no file at the path, the path can still refer to a file
             // inside a bundle at one of its parent paths. That entry is hashed
             // uncompressed.
-            else if (!info.Exists && BundleFile.Split(this.install, path) is var (bundle, _))
+            else if (!info.Exists && BundleFile.Split(this.install, path) is ({ } bundle, _))
             {
                 if (!bundled.TryGetValue(bundle, out List<string>? entries))
                 {
@@ -588,7 +587,9 @@ public sealed class PatchApplier(PatchFile patch, string install)
         ArrayPool<byte> pool)
     {
         if (segment.ArchiveBytes > 0 && section is null)
+        {
             throw new InvalidDataException("a recipe with blobs has no section");
+        }
 
         switch (segment.Kind)
         {
@@ -698,7 +699,9 @@ public sealed class PatchApplier(PatchFile patch, string install)
         {
             int n = RandomAccess.Read(source, destination, offset);
             if (n is 0)
+            {
                 throw new EndOfStreamException("stock file is shorter than its manifest entry");
+            }
 
             destination = destination[n..];
             offset += n;
