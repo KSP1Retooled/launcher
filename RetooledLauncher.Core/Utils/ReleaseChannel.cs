@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using KSP.Retooled.Launcher.Common.Extensions;
 
 namespace KSP.Retooled.Launcher.Utils;
@@ -14,7 +15,7 @@ public enum ChannelFlags : byte
 }
 
 [JsonConverter(typeof(ReleaseChannelJsonConverter))]
-public readonly record struct ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null)
+public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null)
 {
     private const string DEBUG_SUFFIX = "#debug";
 
@@ -51,7 +52,7 @@ public readonly record struct ReleaseChannel(string Owner, string Name, ChannelF
     private static bool IsValidRepoElement(string element) => !string.IsNullOrEmpty(element)
                                                            && element.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
-    public static bool TryParse(string value, out ReleaseChannel channel)
+    public static bool TryParse(string value, [NotNullWhen(true)] out ReleaseChannel? channel)
     {
         if (value.Equals(LauncherInfo.LocalChannel.Name, StringComparison.OrdinalIgnoreCase))
         {
@@ -62,7 +63,7 @@ public readonly record struct ReleaseChannel(string Owner, string Name, ChannelF
         int slashCount = value.Count('/');
         if (slashCount is not 1)
         {
-            channel = default;
+            channel = null;
             return false;
         }
 
@@ -70,14 +71,14 @@ public readonly record struct ReleaseChannel(string Owner, string Name, ChannelF
         int splitCount = value.Split(splits, '/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (splitCount is not 2)
         {
-            channel = default;
+            channel = null;
             return false;
         }
 
         string owner = value[splits[0]];
         if (!IsValidRepoElement(owner))
         {
-            channel = default;
+            channel = null;
             return false;
         }
 
@@ -92,7 +93,7 @@ public readonly record struct ReleaseChannel(string Owner, string Name, ChannelF
         string name = nameSpan.ToString();
         if (!IsValidRepoElement(name))
         {
-            channel = default;
+            channel = null;
             return false;
         }
 
@@ -114,9 +115,10 @@ public readonly record struct ReleaseChannel(string Owner, string Name, ChannelF
     }
 
     /// <inheritdoc />
-    public bool Equals(ReleaseChannel other) => this.Owner.Equals(other.Owner, StringComparison.OrdinalIgnoreCase)
-                                             && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase)
-                                             && this.Flags == other.Flags;
+    public bool Equals(ReleaseChannel? other) => other is not null
+                                              && this.Owner.Equals(other.Owner, StringComparison.OrdinalIgnoreCase)
+                                              && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase)
+                                              && this.Flags == other.Flags;
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(this.Owner.ToLowerOrdinal(), this.Name.ToLowerOrdinal(), (int)this.Flags);

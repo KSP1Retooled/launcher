@@ -470,8 +470,7 @@ public sealed class LauncherServiceTests : IDisposable
     [Fact]
     public async Task RollbackIsNotFooledByTheSameTagInAnotherChannel()
     {
-        await Service()
-           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = TestChannel }, this.catalog, cancellation: TestContext.Current.CancellationToken);
+        await Service().InstallAsync(this.Install, Get("v1.0.0") with { Channel = TestChannel }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         File.Delete(this.patches.files["v1.0.0"]); // the cached patch is gone, so only the catalog could help
 

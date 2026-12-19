@@ -459,7 +459,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(channelName)) return;
 
         channelName = channelName.Trim();
-        if (!ReleaseChannel.TryParse(channelName, out ReleaseChannel channel))
+        if (!ReleaseChannel.TryParse(channelName, out ReleaseChannel? channel))
         {
             await this.dialogService.AlertAsync(this, "Add a release channel", $"'{channelName}' is not a GitHub repository (owner/name).");
             return;
