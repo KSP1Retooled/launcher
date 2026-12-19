@@ -20,15 +20,15 @@ namespace KSP.Retooled.Launcher.Patches;
 /// </summary>
 public sealed class PatchCache(HttpClient http, IReleaseSource source, string directory) : IPatchProvider
 {
-    public string Directory { get; } = directory;
+    private string Directory { get; } = directory;
 
     public async Task<string> GetPatchAsync(Release release,
                                             Platform platform,
                                             IProgress<LauncherProgress>? progress,
                                             CancellationToken cancellation)
     {
-        ReleaseAsset asset = release.PatchFor(platform)
-                          ?? throw new LauncherException($"{release.Tag} has no {platform} build ({release.PatchNameFor(platform)})");
+        ReleaseAsset asset = release.PatchFor(platform) ?? throw new LauncherException($"{release.Tag} has no {platform} build ({release.PatchNameFor(platform)})");
+        if (release.Channel is null) throw new LauncherException($"{release.Tag} has no release channel");
 
         string build = asset.Sha256 is { Length: 64 } sha256 ? $"{release.Tag}@{sha256[..16]}" : release.Tag;
         string path = Path.Combine(EntryFor(release.Channel, build), Path.GetFileName(asset.Name));
