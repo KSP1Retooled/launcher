@@ -6,26 +6,27 @@ namespace KSP.Retooled.Launcher.Tests;
 
 public sealed class LauncherSettingsTests : IDisposable
 {
-    private readonly string file = Path.Combine(Path.GetTempPath(),
-                                                "retooled-settings-" + Guid.NewGuid().ToString("N") + ".json");
+    private readonly string file = Path.Combine(Path.GetTempPath(), "retooled-settings-" + Guid.NewGuid().ToString("N") + ".json");
+
+    private static readonly ReleaseChannel TestChannel = new("a", "b");
 
     public void Dispose() => File.Delete(this.file);
 
     [Fact]
-    public void OffersTheDefaultChannelFirstAndOnlyOnce() => Assert.Equal([LauncherInfo.DEFAULT_REPOSITORY, LauncherInfo.DEBUG_CHANNEL, LauncherInfo.EXPERIMENTAL_CHANNEL, "a/b"],
+    public void OffersTheDefaultChannelFirstAndOnlyOnce() => Assert.Equal([LauncherInfo.DefaultChannel, LauncherInfo.DebugChannel, LauncherInfo.ExperimentalChannel, TestChannel],
                                                                           new LauncherSettings
                                                                           {
-                                                                              Channels = ["a/b", "A/B", LauncherInfo.DEFAULT_REPOSITORY]
+                                                                              Channels = [TestChannel, new ReleaseChannel("A", "B"), LauncherInfo.DefaultChannel]
                                                                           }.AllChannels);
 
     [Fact]
     public void ThePreferredMirrorIsSavedByName()
     {
-        new LauncherSettings { PreferredMirror = ReleaseMirror.GIT_CODE }.Save(this.file);
+        new LauncherSettings { PreferredMirror = ReleaseMirror.GITCODE }.Save(this.file);
         Assert.Contains("\"GitCode\"", File.ReadAllText(this.file));
-        Assert.Equal(ReleaseMirror.GIT_CODE, LauncherSettings.Load(this.file).PreferredMirror);
+        Assert.Equal(ReleaseMirror.GITCODE, LauncherSettings.Load(this.file).PreferredMirror);
         File.WriteAllText(this.file, "{}");
-        Assert.Equal(ReleaseMirror.GIT_HUB, LauncherSettings.Load(this.file).PreferredMirror);
+        Assert.Equal(ReleaseMirror.GITHUB, LauncherSettings.Load(this.file).PreferredMirror);
     }
 
     [Fact]
@@ -43,16 +44,16 @@ public sealed class LauncherSettingsTests : IDisposable
     public void ARepositoryFromBeforeChannelsIsStillOffered()
     {
         File.WriteAllText(this.file, """{ "repository": "o/r" }""");
-        Assert.Equal([LauncherInfo.DEFAULT_REPOSITORY, LauncherInfo.DEBUG_CHANNEL, LauncherInfo.EXPERIMENTAL_CHANNEL, "o/r"],
+        Assert.Equal([LauncherInfo.DefaultChannel, LauncherInfo.DebugChannel, LauncherInfo.ExperimentalChannel, new ReleaseChannel("o", "r")],
                      LauncherSettings.Load(this.file).AllChannels);
     }
 
     [Fact]
     public void ChannelsSurviveASave()
     {
-        new LauncherSettings { Channels = ["a/b"], Repository = "a/b" }.Save(this.file);
+        new LauncherSettings { Channels = [TestChannel], Repository = TestChannel }.Save(this.file);
         LauncherSettings loaded = LauncherSettings.Load(this.file);
-        Assert.Equal(["a/b"], loaded.Channels);
-        Assert.Equal("a/b", loaded.Repository);
+        Assert.Equal([TestChannel], loaded.Channels);
+        Assert.Equal(TestChannel, loaded.Repository);
     }
 }

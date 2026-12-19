@@ -17,7 +17,7 @@ public sealed record Release(string Tag, string Name, bool Prerelease, DateTimeO
     /// <summary>
     /// The repository it was listed from: tags are only unique within one.
     /// </summary>
-    public string Channel { get; init; } = string.Empty;
+    public ReleaseChannel Channel { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(this.Name) || this.Name == this.Tag ? this.Tag : $"{this.Tag} — {this.Name}";
 
@@ -30,7 +30,7 @@ public sealed record Release(string Tag, string Name, bool Prerelease, DateTimeO
     /// <summary>
     /// The name of the patch for <paramref name="platform"/> that this release's channel offers.
     /// </summary>
-    public string PatchNameFor(Platform platform) => PatchName(platform, LauncherInfo.IsDebugChannel(this.Channel));
+    public string PatchNameFor(Platform platform) => PatchName(platform, this.Channel.IsDebug);
 
     /// <summary>
     /// Whether a link in <see cref="Notes"/> may be opened. Notes carry the titles of pull requests, so anyone who

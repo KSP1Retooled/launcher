@@ -14,7 +14,7 @@ namespace KSP.Retooled.Launcher.App.Updater;
 /// </summary>
 public sealed class LauncherUpdater(string? token)
 {
-    private readonly UpdateManager manager = new(new GithubSource($"https://github.com/{LauncherInfo.REPOSITORY}", token, OnPrerelease));
+    private readonly UpdateManager manager = new(new GithubSource($"https://github.com/{LauncherInfo.LauncherChannel}", token, OnPrerelease));
     private VelopackAsset? downloaded;
 
     /// <summary>

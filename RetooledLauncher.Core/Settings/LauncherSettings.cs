@@ -10,9 +10,9 @@ namespace KSP.Retooled.Launcher.Settings;
 public enum ReleaseMirror
 {
     [JsonStringEnumMemberName("GitHub")]
-    GIT_HUB,
+    GITHUB,
     [JsonStringEnumMemberName("GitCode")]
-    GIT_CODE
+    GITCODE
 }
 
 /// <summary>
@@ -26,16 +26,16 @@ public sealed class LauncherSettings
 
     /// <summary>
     /// The selected channel: the GitHub repository (<c>owner/name</c>) whose releases are offered, or null for
-    /// <see cref="LauncherInfo.DEFAULT_REPOSITORY"/>.
+    /// <see cref="LauncherInfo.DefaultChannel"/>.
     /// </summary>
-    public string? Repository { get; set; }
+    public ReleaseChannel? Repository { get; set; }
 
     /// <summary>
-    /// The channels the user added; <see cref="LauncherInfo.DEFAULT_REPOSITORY"/>,
-    /// <see cref="LauncherInfo.DEBUG_CHANNEL"/>
-    /// and <see cref="LauncherInfo.EXPERIMENTAL_CHANNEL"/> are always offered too.
+    /// The channels the user added; <see cref="LauncherInfo.DefaultChannel"/>,
+    /// <see cref="LauncherInfo.DebugChannel"/>
+    /// and <see cref="LauncherInfo.ExperimentalChannel"/> are always offered too.
     /// </summary>
-    public List<string> Channels { get; set; } = [];
+    public List<ReleaseChannel> Channels { get; set; } = [];
 
     /// <summary>
     /// Where the default channel's releases are fetched from first; the other is the fallback.
@@ -53,12 +53,12 @@ public sealed class LauncherSettings
     /// <see cref="Channels"/>.
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyList<string> AllChannels =>
+    public IReadOnlyList<ReleaseChannel> AllChannels =>
     [
-        ..new[] { LauncherInfo.DEFAULT_REPOSITORY, LauncherInfo.DEBUG_CHANNEL, LauncherInfo.EXPERIMENTAL_CHANNEL }
+        ..new[] { LauncherInfo.DefaultChannel, LauncherInfo.DebugChannel, LauncherInfo.ExperimentalChannel }
          .Concat(this.Channels)
          .Concat(this.Repository is { } selected ? [selected] : [])
-         .Distinct(StringComparer.OrdinalIgnoreCase)
+         .Distinct()
     ];
 
     public static string DefaultFile => Path.Combine(LauncherInfo.DataDirectory, "settings.json");

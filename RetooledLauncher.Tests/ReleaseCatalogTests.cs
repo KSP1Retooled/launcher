@@ -8,6 +8,7 @@ namespace KSP.Retooled.Launcher.Tests;
 public sealed class ReleaseCatalogTests
 {
     private static readonly DateTimeOffset Day0 = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly ReleaseChannel TestChannel = new("o", "r");
 
     internal static Release Make(string tag,
                                  bool prerelease = false,
@@ -211,10 +212,10 @@ public sealed class ReleaseCatalogTests
     [Fact]
     public void OnlyTheExperimentalChannelHoldsSeparateBuilds()
     {
-        Assert.False(LauncherInfo.IsVersionedChannel(LauncherInfo.EXPERIMENTAL_CHANNEL));
-        Assert.False(LauncherInfo.IsVersionedChannel(LauncherInfo.EXPERIMENTAL_CHANNEL + LauncherInfo.DEBUG_SUFFIX));
-        Assert.True(LauncherInfo.IsVersionedChannel(LauncherInfo.DEFAULT_REPOSITORY));
-        Assert.True(LauncherInfo.IsVersionedChannel("o/r"));
+        Assert.False(LauncherInfo.ExperimentalChannel.IsVersioned);
+        Assert.False((LauncherInfo.ExperimentalChannel with { Flags = LauncherInfo.ExperimentalChannel.Flags | ChannelFlags.DEBUG }).IsVersioned);
+        Assert.True(LauncherInfo.DefaultChannel.IsVersioned);
+        Assert.True(TestChannel.IsVersioned);
     }
 
     [Fact]

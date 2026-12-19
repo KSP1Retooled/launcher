@@ -79,7 +79,7 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
         string name = Path.GetFileName(file);
         progress?.Report(new LauncherProgress($"Reading {name}"));
         string hash = await Sha256Async(file, cancellation).ConfigureAwait(false);
-        string path = Path.Combine(EntryFor(LauncherInfo.LOCAL_CHANNEL, hash), name);
+        string path = Path.Combine(EntryFor(LauncherInfo.LocalChannel, hash), name);
         if (File.Exists(path))
         {
             return path;
@@ -168,7 +168,7 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
         throw first ?? new LauncherException($"{asset.Name} of {release.Tag} has nowhere to be downloaded from");
     }
 
-    private string EntryFor(string channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel}@{tag}"));
+    private string EntryFor(ReleaseChannel channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel}@{tag}"));
 
     /// <summary>
     /// A channel and tag as a single directory name (both may hold '/').
