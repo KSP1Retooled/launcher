@@ -12,11 +12,11 @@ public sealed class ReleaseChannelJsonConverter  : JsonConverter<ReleaseChannel?
         if (reader.TokenType is not JsonTokenType.String) throw new JsonException("String expected");
 
         string? value = reader.GetString();
-        if (string.IsNullOrEmpty(value)) throw new JsonException("Non empty string value expected");
+        if (string.IsNullOrEmpty(value)) return new ReleaseChannel(string.Empty, string.Empty);
 
         return ReleaseChannel.TryParse(value, out ReleaseChannel? channel)
                    ? channel
-                   : throw new JsonException("Could not parse ReleaseChannel");
+                   : new ReleaseChannel(string.Empty, string.Empty);
     }
 
     /// <inheritdoc />
