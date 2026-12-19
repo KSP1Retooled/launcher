@@ -111,9 +111,9 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                      GitHubMetadataCache? cache = null)
     {
         GitHubReleaseSource github = new(http, channel, token, cache);
-        return LauncherInfo.MirrorOf(channel) is { } mirroredChannel
+        return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
-                                               new GitCodeReleaseSource(http, mirroredChannel),
+                                               new GitCodeReleaseSource(http, channel.Mirror),
                                                preferred,
                                                logger)
                    : github;

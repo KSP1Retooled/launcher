@@ -42,7 +42,7 @@ public sealed class MirrorTests
     ];
 
     [Theory, MemberData(nameof(OnlyTheDefaultChannelHasAMirrorData))]
-    public void OnlyTheDefaultChannelHasAMirror(ReleaseChannel channel, ReleaseChannel? mirror) => Assert.Equal(mirror, LauncherInfo.MirrorOf(channel));
+    public void OnlyTheDefaultChannelHasAMirror(ReleaseChannel channel, ReleaseChannel? mirror) => Assert.Equal(mirror, channel.Mirror);
 
     [Fact]
     public void AChannelWithoutAMirrorIsListedFromGitHubAlone()
@@ -60,7 +60,7 @@ public sealed class MirrorTests
 
         Release release = Assert.Single(await new GitCodeReleaseSource(new HttpClient(http), LauncherInfo.DebugChannelMirror).GetReleasesAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal(LauncherInfo.DebugChannel.ToString().ToLowerOrdinal(), release.Channel.ToString());
+        Assert.Equal(LauncherInfo.DebugChannel.ToString().ToLowerOrdinal(), release.Channel?.ToString());
         Assert.True(release.Prerelease);
         Assert.Equal("https://gitcode.com/ksp1retooled/retooled/releases/1.13.0-rc6", release.PageUrl);
         ReleaseAsset asset = Assert.Single(release.Assets);

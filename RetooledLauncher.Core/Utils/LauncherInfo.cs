@@ -23,24 +23,24 @@ public static class LauncherInfo
     private const string LAUNCHER_REPO = "launcher";
 
     /// <summary>
-    /// Where releases come from until the release repository is settled; overridable in settings.
-    /// </summary>
-    public static ReleaseChannel DefaultChannel { get; } = new(ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 1422958612L);
-
-    /// <summary>
     /// The GitCode (gitcode.com) copy of <see cref="DefaultChannel"/>, for when GitHub cannot be reached.
     /// </summary>
     public static ReleaseChannel DefaultChannelMirror { get; } = new(ORGANIZATION.ToLowerOrdinal(), DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 8414095L);
 
     /// <summary>
-    /// The default repository's releases with their debug patches; always offered.
+    /// Where releases come from until the release repository is settled; overridable in settings.
     /// </summary>
-    public static ReleaseChannel DebugChannel { get; } = new(ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 1422958612L);
+    public static ReleaseChannel DefaultChannel { get; } = new(ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 1422958612L, Mirror: DefaultChannelMirror);
 
     /// <summary>
     /// The mirror default repository's releases with their debug patches; always offered.
     /// </summary>
     public static ReleaseChannel DebugChannelMirror { get; } = new(ORGANIZATION.ToLowerOrdinal(), DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 8414095L);
+
+    /// <summary>
+    /// The default repository's releases with their debug patches; always offered.
+    /// </summary>
+    public static ReleaseChannel DebugChannel { get; } = new(ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 1422958612L, Mirror: DebugChannelMirror);
 
     /// <summary>
     /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>); always
@@ -77,14 +77,4 @@ public static class LauncherInfo
     /// </summary>
     public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
                                                                "KSPRetooled", "Launcher");
-
-    /// <summary>
-    /// The GitCode repository that mirrors a GitHub one, if any.
-    /// </summary>
-    public static ReleaseChannel? MirrorOf(ReleaseChannel channel)
-    {
-        if (channel == DefaultChannel) return DefaultChannelMirror;
-        if (channel == DebugChannel) return DebugChannelMirror;
-        return null;
-    }
 }

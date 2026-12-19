@@ -443,7 +443,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         Save();
-        if (this.settings.PreferredMirror != mirror && LauncherInfo.MirrorOf(this.Channel) is not null)
+        if (this.settings.PreferredMirror != mirror && this.Channel.Mirror is not null)
         {
             await RefreshAsync();
         }

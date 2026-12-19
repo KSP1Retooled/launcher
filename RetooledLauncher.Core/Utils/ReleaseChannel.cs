@@ -15,7 +15,7 @@ public enum ChannelFlags : byte
 }
 
 [JsonConverter(typeof(ReleaseChannelJsonConverter))]
-public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null)
+public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null, ReleaseChannel? Mirror = null)
 {
     private const string DEBUG_SUFFIX = "#debug";
 
