@@ -12,11 +12,11 @@ public sealed class ReleaseChannelJsonConverter  : JsonConverter<ReleaseChannel?
         if (reader.TokenType is not JsonTokenType.String) throw new JsonException("String expected");
 
         string? value = reader.GetString();
-        if (string.IsNullOrEmpty(value)) return new ReleaseChannel(string.Empty, string.Empty);
+        if (string.IsNullOrEmpty(value)) return ReleaseChannel.Empty;
 
         return ReleaseChannel.TryParse(value, out ReleaseChannel? channel)
                    ? channel
-                   : new ReleaseChannel(string.Empty, string.Empty);
+                   : ReleaseChannel.Empty;
     }
 
     /// <inheritdoc />
@@ -28,7 +28,7 @@ public sealed class ReleaseChannelJsonConverter  : JsonConverter<ReleaseChannel?
         }
         else
         {
-            writer.WriteStringValue(value.IsLocal || value.IsValidRepository ? value.ToString() : string.Empty);
+            writer.WriteStringValue(value.ToString());
         }
     }
 }

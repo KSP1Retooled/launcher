@@ -19,6 +19,8 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
 {
     private const string DEBUG_SUFFIX = "#debug";
 
+    public static ReleaseChannel Empty { get; } = new(string.Empty, string.Empty);
+
     /// <summary>
     /// If this release channel is builtin to the Launcher
     /// </summary>
@@ -129,6 +131,7 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
     public override string ToString()
     {
         if (this.IsLocal) return this.Name;
+        if (!this.IsValidRepository) return string.Empty;
 
         return this.IsDebug ? this.Repository + DEBUG_SUFFIX : this.Repository;
     }
