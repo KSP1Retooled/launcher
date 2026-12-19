@@ -89,7 +89,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
                                   {
                                       Tag     = name,
                                       Asset   = name,
-                                      Channel = LauncherInfo.LOCAL_CHANNEL,
+                                      Channel = LauncherInfo.LocalChannel,
                                       Patch   = patchPath
                                   },
                                   catalog,
@@ -223,8 +223,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
         }
 
         Release? release = catalog.Find(installed?.Tag);
-        if (release?.PatchFor(this.Platform) is null
-         || !(string.IsNullOrEmpty(installed?.Channel) || installed.IsFrom(release.Channel)))
+        if (release?.PatchFor(this.Platform) is null || (installed?.Channel is not null && installed.Channel != release.Channel))
         {
             this.Logger.LogWarning("The installed version is not a known release; a failed install cannot roll back");
             return null;
@@ -232,8 +231,7 @@ public sealed class LauncherService(IPatchProvider patches, Platform platform, I
 
         try
         {
-            string path = await patches.GetPatchAsync(release, this.Platform, progress, cancellation)
-                                       .ConfigureAwait(false);
+            string path = await patches.GetPatchAsync(release, this.Platform, progress, cancellation).ConfigureAwait(false);
 
             return MarkerFor(release, path);
         }

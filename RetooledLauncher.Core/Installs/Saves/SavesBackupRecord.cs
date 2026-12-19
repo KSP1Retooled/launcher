@@ -1,4 +1,6 @@
-﻿namespace KSP.Retooled.Launcher.Installs.Saves;
+﻿using KSP.Retooled.Launcher.Utils;
+
+namespace KSP.Retooled.Launcher.Installs.Saves;
 
 /// <summary>
 /// The version a saves backup was taken from, stored in the backup as <see cref="SavesBackup.RECORD_ENTRY"/>.
@@ -18,7 +20,7 @@ public sealed class SavesBackupRecord
     /// <summary>
     /// The installed release's channel; null for stock or an install the launcher has no record of.
     /// </summary>
-    public string? Channel { get; set; }
+    public ReleaseChannel? Channel { get; set; }
 
     public DateTime Created { get; set; }
 

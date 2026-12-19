@@ -20,15 +20,14 @@ namespace KSP.Retooled.Launcher.Patches;
 /// </summary>
 public sealed class PatchCache(HttpClient http, IReleaseSource source, string directory) : IPatchProvider
 {
-    public string Directory { get; } = directory;
+    private string Directory { get; } = directory;
 
     public async Task<string> GetPatchAsync(Release release,
                                             Platform platform,
                                             IProgress<LauncherProgress>? progress,
                                             CancellationToken cancellation)
     {
-        ReleaseAsset asset = release.PatchFor(platform)
-                          ?? throw new LauncherException($"{release.Tag} has no {platform} build ({release.PatchNameFor(platform)})");
+        ReleaseAsset asset = release.PatchFor(platform) ?? throw new LauncherException($"{release.Tag} has no {platform} build ({release.PatchNameFor(platform)})");
 
         string build = asset.Sha256 is { Length: 64 } sha256 ? $"{release.Tag}@{sha256[..16]}" : release.Tag;
         string path = Path.Combine(EntryFor(release.Channel, build), Path.GetFileName(asset.Name));
@@ -79,7 +78,7 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
         string name = Path.GetFileName(file);
         progress?.Report(new LauncherProgress($"Reading {name}"));
         string hash = await Sha256Async(file, cancellation).ConfigureAwait(false);
-        string path = Path.Combine(EntryFor(LauncherInfo.LOCAL_CHANNEL, hash), name);
+        string path = Path.Combine(EntryFor(LauncherInfo.LocalChannel, hash), name);
         if (File.Exists(path))
         {
             return path;
@@ -168,7 +167,7 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
         throw first ?? new LauncherException($"{asset.Name} of {release.Tag} has nowhere to be downloaded from");
     }
 
-    private string EntryFor(string channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel}@{tag}"));
+    private string EntryFor(ReleaseChannel? channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel?.ToString() ?? string.Empty}@{tag}"));
 
     /// <summary>
     /// A channel and tag as a single directory name (both may hold '/').

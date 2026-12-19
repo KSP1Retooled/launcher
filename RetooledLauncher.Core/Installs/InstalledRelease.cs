@@ -17,9 +17,9 @@ public sealed class InstalledRelease
     public DateTime Installed { get; set; }
 
     /// <summary>
-    /// The repository it came from, or <see cref="LauncherInfo.LOCAL_CHANNEL"/>; null if installed by an older launcher.
+    /// The repository it came from, or <see cref="LauncherInfo.LocalChannel"/>; null if installed by an older launcher.
     /// </summary>
-    public string? Channel { get; set; }
+    public ReleaseChannel? Channel { get; set; }
 
     /// <summary>
     /// The cached patch it was applied from, to roll back to; null if installed by an older launcher.
@@ -31,6 +31,4 @@ public sealed class InstalledRelease
     /// if the release published none, the patch is a local file or an older launcher installed it.
     /// </summary>
     public string? Sha256 { get; set; }
-
-    public bool IsFrom(string channel) => string.Equals(this.Channel, channel, StringComparison.OrdinalIgnoreCase);
 }

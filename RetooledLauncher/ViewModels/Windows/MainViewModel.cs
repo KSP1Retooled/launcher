@@ -57,12 +57,12 @@ public sealed partial class MainViewModel : ViewModelBase
         this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
-        foreach (string channel in settings.AllChannels)
+        foreach (ReleaseChannel channel in settings.AllChannels)
         {
             this.Channels.Add(channel);
         }
 
-        this.Channel = settings.Repository ?? LauncherInfo.DEFAULT_REPOSITORY;
+        this.Channel = settings.Repository ?? LauncherInfo.DefaultChannel;
         Inspect();
 
         this.StartCommand.Execute(null);
@@ -77,7 +77,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>
     /// The built-in channels first, then the ones the user added.
     /// </summary>
-    public ObservableCollection<string> Channels { get; } = [];
+    public ObservableCollection<ReleaseChannel> Channels { get; } = [];
 
     private ILogger Logger { get; }
 
@@ -100,7 +100,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public bool CanChoosePrereleases => !this.catalog.OnlyPrereleases;
 
     [ObservableProperty]
-    public partial string Channel { get; set; }
+    public partial ReleaseChannel Channel { get; set; }
 
     [ObservableProperty]
     // ReSharper disable once MemberCanBeMadeStatic.Local
@@ -181,7 +181,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private string InstalledName => this.Install?.Release switch
     {
         null                                            => "(unknown version)",
-        var r when r.IsFrom(LauncherInfo.LOCAL_CHANNEL) => $"{r.Tag} (local patch file)",
+        var r when r.Channel == LauncherInfo.LocalChannel => $"{r.Tag} (local patch file)",
         var r when this.InstalledTag == string.Empty    => $"{r.Tag} (from {r.Channel})",
         var r                                           => r.Tag
     };
@@ -228,7 +228,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private bool CanInstallFile => !this.IsBusy && this.Install?.Status is InstallStatus.STOCK
                                                                         or InstallStatus.RETOOLED;
 
-    private bool CanRemoveChannel => !this.IsBusy && !LauncherInfo.IsBuiltInChannel(this.Channel);
+    private bool CanRemoveChannel => !this.IsBusy && !this.Channel.IsBuiltin;
 
     private bool CanUninstall => !this.IsBusy && this.Install?.Status is InstallStatus.RETOOLED
                                                                       or InstallStatus.INTERRUPTED;
@@ -269,8 +269,7 @@ public sealed partial class MainViewModel : ViewModelBase
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         try
         {
-            IReadOnlyList<Release> releases = await new GitHubReleaseSource(this.http,
-                                                                            LauncherInfo.REPOSITORY, this.token, this.metadata).GetReleasesAsync(timeout.Token);
+            IReadOnlyList<Release> releases = await new GitHubReleaseSource(this.http, LauncherInfo.LauncherChannel, this.token, this.metadata).GetReleasesAsync(timeout.Token);
 
             this.LauncherUpdate = new ReleaseCatalog(releases).NewerThan(LauncherInfo.Version);
         }
@@ -311,9 +310,9 @@ public sealed partial class MainViewModel : ViewModelBase
         ShowReleases();
     }
 
-    partial void OnChannelChanged(string value)
+    partial void OnChannelChanged(ReleaseChannel value)
     {
-        string? saved = value == LauncherInfo.DEFAULT_REPOSITORY ? null : value;
+        ReleaseChannel? saved = value == LauncherInfo.DefaultChannel ? null : value;
         if (saved == this.settings.Repository)
         {
             return;
@@ -392,14 +391,13 @@ public sealed partial class MainViewModel : ViewModelBase
             await previous.CancelAsync();
         }
 
-        string channel = this.Channel;
+        ReleaseChannel channel = this.Channel;
         this.ReleaseError = string.Empty;
         ReleaseCatalog found = ReleaseCatalog.Empty;
         string error = string.Empty;
         try
         {
-            found = new ReleaseCatalog(await Source().GetReleasesAsync(refresh.Token),
-                                       LauncherInfo.IsVersionedChannel(channel));
+            found = new ReleaseCatalog(await Source().GetReleasesAsync(refresh.Token), channel.IsVersioned);
 
             if (found.All.Count is 0)
             {
@@ -445,7 +443,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         Save();
-        if (this.settings.PreferredMirror != mirror && LauncherInfo.MirrorOf(LauncherInfo.RepositoryOf(this.Channel)) is not null)
+        if (this.settings.PreferredMirror != mirror && this.Channel.Mirror is not null)
         {
             await RefreshAsync();
         }
@@ -454,20 +452,20 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(Idle))]
     private async Task AddChannelAsync()
     {
-        string channel = await this.dialogService.PromptAsync(this, "Add a release channel",
-                                                              "The GitHub repository whose releases to offer.",
-                                                              "owner/name");
+        string channelName = await this.dialogService.PromptAsync(this, "Add a release channel",
+                                                                  "The GitHub repository whose releases to offer.",
+                                                                  "owner/name");
 
-        if (string.IsNullOrWhiteSpace(channel)) return;
+        if (string.IsNullOrWhiteSpace(channelName)) return;
 
-        channel = channel.Trim();
-        if (!GitHubReleaseSource.IsValidRepository(channel))
+        channelName = channelName.Trim();
+        if (!ReleaseChannel.TryParse(channelName, out ReleaseChannel? channel))
         {
-            await this.dialogService.AlertAsync(this, "Add a release channel", $"'{channel}' is not a GitHub repository (owner/name).");
+            await this.dialogService.AlertAsync(this, "Add a release channel", $"'{channelName}' is not a GitHub repository (owner/name).");
             return;
         }
 
-        string? known = this.Channels.FirstOrDefault(c => c.Equals(channel, StringComparison.OrdinalIgnoreCase));
+        ReleaseChannel? known = this.Channels.FirstOrDefault(c => c == channel);
         if (known is null)
         {
             this.Channels.Add(channel);
@@ -480,8 +478,8 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanRemoveChannel))]
     private void RemoveChannel()
     {
-        string removed = this.Channel;
-        this.Channel = LauncherInfo.DEFAULT_REPOSITORY;
+        ReleaseChannel removed = this.Channel;
+        this.Channel = LauncherInfo.DefaultChannel;
         this.Channels.Remove(removed);
         SaveChannels();
     }
@@ -723,7 +721,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private void SaveChannels()
     {
-        this.settings.Channels = [..this.Channels.Where(c => !LauncherInfo.IsBuiltInChannel(c))];
+        this.settings.Channels = [..this.Channels.Where(c => !c.IsBuiltin)];
         Save();
     }
 

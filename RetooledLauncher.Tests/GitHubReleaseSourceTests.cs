@@ -12,9 +12,17 @@ public sealed class GitHubReleaseSourceTests
 {
     private const string PAGE1 = "https://api.github.com/repos/o/r/releases?per_page=100";
     private const string PAGE2 = "https://api.github.com/repos/o/r/releases?per_page=100&page=2";
+    private static readonly ReleaseChannel TestChannel = new("o", "r");
+    private static readonly ReleaseChannel TestDebugChannel = TestChannel with { Flags = ChannelFlags.DEBUG };
 
-    [Theory, InlineData("o/r", "retooled-windows.rtpatch"), InlineData("o/r#debug", "retooled-windows-debug.rtpatch")]
-    public async Task AChannelPicksItsOwnPatchFromItsRepository(string channel, string expected)
+    public static readonly (ReleaseChannel, string)[] AChannelPicksItsOwnPatchFromItsRepositoryData =
+    [
+        (TestChannel, "retooled-windows.rtpatch"),
+        (TestDebugChannel, "retooled-windows-debug.rtpatch")
+    ];
+
+    [Theory, MemberData(nameof(AChannelPicksItsOwnPatchFromItsRepositoryData))]
+    public async Task AChannelPicksItsOwnPatchFromItsRepository(ReleaseChannel channel, string expected)
     {
         FakeHttp http = new();
         http.Json(PAGE1,
@@ -38,12 +46,21 @@ public sealed class GitHubReleaseSourceTests
         ReleaseAsset asset = new(Release.PatchName(Platform.WINDOWS), 1, "a", "a", null);
         Release release = new("v1.0.0", string.Empty, false, default, string.Empty, string.Empty, [asset]);
 
-        Assert.Same(asset, (release with { Channel = "o/r" }).PatchFor(Platform.WINDOWS));
-        Assert.Null((release with { Channel = "o/r#debug" }).PatchFor(Platform.WINDOWS));
+        Assert.Same(asset, (release with { Channel = TestChannel }).PatchFor(Platform.WINDOWS));
+        Assert.Null((release with { Channel = TestDebugChannel }).PatchFor(Platform.WINDOWS));
     }
 
-    [Theory, InlineData(LauncherInfo.DEFAULT_REPOSITORY, true), InlineData(LauncherInfo.DEBUG_CHANNEL, true), InlineData(LauncherInfo.EXPERIMENTAL_CHANNEL, true), InlineData("o/r#debug", false), InlineData("o/r", false)]
-    public void OnlyTheBuiltInChannelsAreKeptOutOfTheSavedList(string channel, bool builtIn) => Assert.Equal(builtIn, LauncherInfo.IsBuiltInChannel(channel));
+    public static readonly (ReleaseChannel, bool)[] OnlyTheBuiltInChannelsAreKeptOutOfTheSavedListData =
+    [
+        (LauncherInfo.DefaultChannel, true),
+        (LauncherInfo.DebugChannel, true),
+        (LauncherInfo.ExperimentalChannel, true),
+        (TestChannel, false),
+        (TestDebugChannel, false),
+    ];
+
+    [Theory, MemberData(nameof(OnlyTheBuiltInChannelsAreKeptOutOfTheSavedListData))]
+    public void OnlyTheBuiltInChannelsAreKeptOutOfTheSavedList(ReleaseChannel channel, bool builtIn) => Assert.Equal(builtIn, channel.IsBuiltin);
 
     [Fact]
     public async Task ReadsEveryPageAndDropsDrafts()
@@ -64,11 +81,10 @@ public sealed class GitHubReleaseSourceTests
         http.Json(PAGE2,
                   """[ { "tag_name": "v1.0.0", "prerelease": false, "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": [] } ]""");
 
-        IReadOnlyList<Release> releases = await new GitHubReleaseSource(new HttpClient(http),
-                                                                        "o/r").GetReleasesAsync(TestContext.Current.CancellationToken);
+        IReadOnlyList<Release> releases = await new GitHubReleaseSource(new HttpClient(http), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1.1.0-beta.1", "v1.0.0"], releases.Select(r => r.Tag));
-        Assert.All(releases, r => Assert.Equal("o/r", r.Channel));
+        Assert.All(releases, r => Assert.Equal(TestChannel, r.Channel));
         Release beta = releases[0];
         Assert.True(beta.Prerelease);
         Assert.False(releases[1].Prerelease);
@@ -76,15 +92,13 @@ public sealed class GitHubReleaseSourceTests
         Assert.Equal("abcdef", asset.Sha256);
         Assert.Same(asset, beta.PatchFor(Platform.WINDOWS));
         Assert.Null(beta.PatchFor(Platform.LINUX));
-        Assert.All(http.requests,
-                   r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
+        Assert.All(http.requests, r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
     }
 
     [Fact]
     public async Task ExplainsAMissingRepository()
     {
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() =>
-                                                                                  new GitHubReleaseSource(new HttpClient(new FakeHttp()), "o/r").GetReleasesAsync(TestContext.Current.CancellationToken));
+        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => new GitHubReleaseSource(new HttpClient(new FakeHttp()), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("GITHUB_TOKEN", error.Message);
     }

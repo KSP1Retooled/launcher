@@ -12,8 +12,9 @@ namespace KSP.Retooled.Launcher.Tests;
 
 public sealed class PatchCacheTests : IDisposable
 {
-    private readonly string root = Path.Combine(Path.GetTempPath(),
-                                                "retooled-launcher-" + Guid.NewGuid().ToString("N"));
+    private readonly string root = Path.Combine(Path.GetTempPath(), "retooled-launcher-" + Guid.NewGuid().ToString("N"));
+
+    private static readonly ReleaseChannel TestChannel = new("o", "r");
 
     public void Dispose()
     {
@@ -44,7 +45,7 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes("https://dl/v1", bytes);
         HttpClient client = new(http);
-        PatchCache cache = new(client, new GitHubReleaseSource(client, "o/r"), this.root);
+        PatchCache cache = new(client, new GitHubReleaseSource(client, TestChannel), this.root);
         Release release = WithPatch("v1", bytes, true);
 
         string path = await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
@@ -60,7 +61,7 @@ public sealed class PatchCacheTests : IDisposable
         byte[] second = [.."second build"u8];
         FakeHttp http = new();
         HttpClient client = new(http);
-        PatchCache cache = new(client, new GitHubReleaseSource(client, "o/r"), this.root);
+        PatchCache cache = new(client, new GitHubReleaseSource(client, TestChannel), this.root);
 
         http.Bytes("https://dl/pr-1", first);
         string old = await cache.GetPatchAsync(WithPatch("pr-1", first, true), Platform.LINUX, null, CancellationToken.None);
@@ -80,7 +81,7 @@ public sealed class PatchCacheTests : IDisposable
         http.Bytes("https://api/v1", bytes);
         HttpClient client = new(http);
         PatchCache cache = new(client,
-                               new GitHubReleaseSource(client, "o/r", "secret"), this.root);
+                               new GitHubReleaseSource(client, TestChannel, "secret"), this.root);
 
         await cache.GetPatchAsync(WithPatch("v1", bytes, false), Platform.LINUX, null, CancellationToken.None);
         HttpRequestMessage request = Assert.Single(http.requests);
@@ -101,7 +102,7 @@ public sealed class PatchCacheTests : IDisposable
 
         HttpClient client = new(http);
         PatchCache cache = new(client,
-                               MirroredReleaseSource.For(client, LauncherInfo.DEFAULT_REPOSITORY, "secret"), this.root);
+                               MirroredReleaseSource.For(client, LauncherInfo.DefaultChannel, "secret"), this.root);
 
         Release release = new("v1",
                               string.Empty,
@@ -115,7 +116,7 @@ public sealed class PatchCacheTests : IDisposable
                                                    "https://github.com/KSP1Retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
                                                    "https://github.com/KSP1Retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
                                                    Convert.ToHexStringLower(SHA256.HashData(bytes)))
-                              ]) { Channel = LauncherInfo.DEFAULT_REPOSITORY };
+                              ]) { Channel = LauncherInfo.DefaultChannel };
 
         string path = await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
 
@@ -131,7 +132,7 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes("https://dl/v1", [.."tampered!!!"u8]);
         HttpClient client = new(http);
-        PatchCache cache = new(client, new GitHubReleaseSource(client, "o/r"), this.root);
+        PatchCache cache = new(client, new GitHubReleaseSource(client, TestChannel), this.root);
 
         await Assert.ThrowsAsync<LauncherException>(() =>
                                                         cache.GetPatchAsync(WithPatch("v1", [.."patch bytes"u8], true),
@@ -149,7 +150,7 @@ public sealed class PatchCacheTests : IDisposable
         http.Bytes("https://dl/v1", [1]);
         http.Bytes("https://dl/release/v2", [2]);
         HttpClient client = new(http);
-        PatchCache cache = new(client, new GitHubReleaseSource(client, "o/r"), this.root);
+        PatchCache cache = new(client, new GitHubReleaseSource(client, TestChannel), this.root);
         string old = await cache.GetPatchAsync(WithPatch("v1", [1], false), Platform.LINUX, null, CancellationToken.None);
         string kept = await cache.GetPatchAsync(WithPatch("release/v2", [2], false),
                                                 Platform.LINUX,
@@ -167,15 +168,15 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes("https://dl/v1", [1, 2, 3]);
         HttpClient client = new(http);
-        PatchCache cache = new(client, new GitHubReleaseSource(client, "o/r"), this.root);
+        PatchCache cache = new(client, new GitHubReleaseSource(client, TestChannel), this.root);
         Release release = WithPatch("v1", [1, 2, 3], false);
 
-        string first = await cache.GetPatchAsync(release with { Channel = "a/one" },
+        string first = await cache.GetPatchAsync(release with { Channel = new ReleaseChannel("a", "one") },
                                                  Platform.LINUX,
                                                  null,
                                                  CancellationToken.None);
 
-        string second = await cache.GetPatchAsync(release with { Channel = "a/two" },
+        string second = await cache.GetPatchAsync(release with { Channel = new ReleaseChannel("a", "two") },
                                                   Platform.LINUX,
                                                   null,
                                                   CancellationToken.None);
@@ -191,7 +192,7 @@ public sealed class PatchCacheTests : IDisposable
         string file = Path.Combine(this.root, "mine.rtpatch");
         HttpClient client = new(new FakeHttp());
         PatchCache cache = new(client,
-                               new GitHubReleaseSource(client, "o/r"),
+                               new GitHubReleaseSource(client, TestChannel),
                                Path.Combine(this.root, "cache"));
 
         File.WriteAllBytes(file, [1, 2, 3]);

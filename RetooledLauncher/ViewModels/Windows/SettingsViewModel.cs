@@ -24,13 +24,13 @@ public sealed partial class SettingsViewModel : DialogViewModelBase
     [ObservableProperty]
     public partial string LaunchArguments { get; set; } = string.Empty;
 
-    public static string MirrorDescription => $"Where releases of the {LauncherInfo.DEFAULT_REPOSITORY} channels are downloaded from. If it cannot be "
+    public static string MirrorDescription => $"Where releases of the {LauncherInfo.DefaultChannel} channels are downloaded from. If it cannot be "
                                             + "reached, the launcher tries the other.";
 
     public static IReadOnlyList<MirrorOption> Mirrors { get; } =
     [
-        new(ReleaseMirror.GIT_HUB, $"GitHub (github.com/{LauncherInfo.DEFAULT_REPOSITORY})"),
-        new(ReleaseMirror.GIT_CODE, $"GitCode (gitcode.com/{LauncherInfo.DEFAULT_MIRROR})")
+        new(ReleaseMirror.GITHUB, $"GitHub (github.com/{LauncherInfo.DefaultChannel})"),
+        new(ReleaseMirror.GITCODE, $"GitCode (gitcode.com/{LauncherInfo.DefaultChannelMirror})")
     ];
 
     [ObservableProperty]

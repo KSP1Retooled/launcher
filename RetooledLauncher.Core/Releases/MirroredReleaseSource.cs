@@ -16,7 +16,7 @@ namespace KSP.Retooled.Launcher.Releases;
 /// </summary>
 public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                           GitCodeReleaseSource gitcode,
-                                          ReleaseMirror preferred = ReleaseMirror.GIT_HUB,
+                                          ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                           ILogger? logger = null) : IReleaseSource
 {
     /// <summary>
@@ -24,7 +24,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     /// </summary>
     private TimeSpan PreferredTimeout { get; } = TimeSpan.FromSeconds(30);
 
-    private bool GitCodeFirst => preferred is ReleaseMirror.GIT_CODE;
+    private bool GitCodeFirst => preferred is ReleaseMirror.GITCODE;
 
     private IReleaseSource First => this.GitCodeFirst ? gitcode : github;
 
@@ -104,16 +104,16 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     /// GitHub alone.
     /// </summary>
     public static IReleaseSource For(HttpClient http,
-                                     string channel,
+                                     ReleaseChannel channel,
                                      string? token = null,
-                                     ReleaseMirror preferred = ReleaseMirror.GIT_HUB,
+                                     ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                      ILogger? logger = null,
                                      GitHubMetadataCache? cache = null)
     {
         GitHubReleaseSource github = new(http, channel, token, cache);
-        return LauncherInfo.MirrorOf(github.Repository) is { } repository
+        return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
-                                               new GitCodeReleaseSource(http, channel, repository),
+                                               new GitCodeReleaseSource(http, channel.Mirror),
                                                preferred,
                                                logger)
                    : github;

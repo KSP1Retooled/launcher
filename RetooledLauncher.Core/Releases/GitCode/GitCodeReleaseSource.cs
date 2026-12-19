@@ -11,18 +11,20 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 /// much the same shape as GitHub's. The releases carry <paramref name="channel"/>, the GitHub channel they mirror, so
 /// a patch installed from either is the same release to the launcher.
 /// </summary>
-/// <param name="repository">The GitCode repository (<c>owner/name</c>).</param>
-public sealed class GitCodeReleaseSource(HttpClient http, string channel, string repository) : IReleaseSource
+/// <param name="channel">The GitCode release channel.</param>
+public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel channel) : IReleaseSource
 {
     private const int MAX_PAGES = 10;
 
-    public string Repository { get; } = repository;
+    private ReleaseChannel Channel { get; } = channel;
+
+    public string Repository { get; } = channel.Repository;
 
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
-        if (!GitHubReleaseSource.IsValidRepository(this.Repository))
+        if (!this.Channel.IsValidRepository)
         {
-            throw new LauncherException($"'{this.Repository}' is not a GitCode repository (owner/name)");
+            throw new LauncherException($"'{this.Channel}' is not a GitCode repository (owner/name)");
         }
 
         List<Release> releases = [];
@@ -44,7 +46,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, string channel, string
             List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeJsonContext.Default.ListGitCodeRelease, cancellation)
                                                              .ConfigureAwait(false) ?? [];
 
-            releases.AddRange(items.Select(r => Convert(r) with { Channel = channel }));
+            releases.AddRange(items.Select(r => Convert(r) with { Channel = this.Channel }));
             if (response.Headers.TryGetValues("total_page", out IEnumerable<string>? values)
              && int.TryParse(values.FirstOrDefault(), out int total))
             {

@@ -1,4 +1,5 @@
 ﻿using KSP.Retooled.Launcher.Common;
+using KSP.Retooled.Launcher.Utils;
 
 namespace KSP.Retooled.Launcher.Installs;
 
@@ -53,8 +54,13 @@ public sealed record InstallInfo(string Path, InstallStatus Status)
     /// release
     /// came from elsewhere, since an equal tag there may be a different build and a version number says nothing.
     /// </summary>
-    public string? InstalledTagIn(string channel) =>
-        string.IsNullOrEmpty(this.Release?.Channel) || this.Release.IsFrom(channel) ? this.InstalledTag
-        : this.InstalledTag is null                                                 ? null
-                                                                                      : string.Empty;
+    public string? InstalledTagIn(ReleaseChannel channel)
+    {
+        if (this.Release?.Channel is null || this.Release.Channel == channel)
+        {
+            return this.InstalledTag;
+        }
+
+        return this.InstalledTag is not null ? string.Empty : null;
+    }
 }
