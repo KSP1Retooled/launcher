@@ -28,7 +28,6 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
                                             CancellationToken cancellation)
     {
         ReleaseAsset asset = release.PatchFor(platform) ?? throw new LauncherException($"{release.Tag} has no {platform} build ({release.PatchNameFor(platform)})");
-        if (release.Channel is null) throw new LauncherException($"{release.Tag} has no release channel");
 
         string build = asset.Sha256 is { Length: 64 } sha256 ? $"{release.Tag}@{sha256[..16]}" : release.Tag;
         string path = Path.Combine(EntryFor(release.Channel, build), Path.GetFileName(asset.Name));
@@ -168,7 +167,7 @@ public sealed class PatchCache(HttpClient http, IReleaseSource source, string di
         throw first ?? new LauncherException($"{asset.Name} of {release.Tag} has nowhere to be downloaded from");
     }
 
-    private string EntryFor(ReleaseChannel channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel}@{tag}"));
+    private string EntryFor(ReleaseChannel? channel, string tag) => Path.Combine(this.Directory, SafeName($"{channel?.ToString() ?? string.Empty}@{tag}"));
 
     /// <summary>
     /// A channel and tag as a single directory name (both may hold '/').
