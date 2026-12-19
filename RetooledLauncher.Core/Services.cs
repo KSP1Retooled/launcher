@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Octokit;
 using Octokit.Internal;
@@ -28,8 +29,7 @@ public static class Services
 
             return serviceCollection.AddSingleton<IGitHubClient>(provider =>
             {
-                Version version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1);
-                ProductHeaderValue header = new($"{nameof(KSP)}.{nameof(Retooled)}", version.ToString(3));
+                ProductHeaderValue header = new($"{nameof(KSP)}.{nameof(Retooled)}", LauncherInfo.Version);
                 IHttpMessageHandlerFactory handlerFactory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
                 IHttpClient client = new HttpClientAdapter(() => handlerFactory.CreateHandler(GITHUB_CLIENT_NAME));
                 IConnection connection = new Connection(header, client);
