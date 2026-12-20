@@ -113,7 +113,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
         GitHubReleaseSource github = new(http, channel, token, cache);
         return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
-                                               new GitCodeReleaseSource(http, channel.Mirror),
+                                               new GitCodeReleaseSource(http, channel),
                                                preferred,
                                                logger)
                    : github;

@@ -8,17 +8,19 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 
 /// <summary>
 /// Lists the releases of a GitCode (gitcode.com) repository that mirrors a GitHub one. Its API answers anonymously in
-/// much the same shape as GitHub's. The releases carry <paramref name="channel"/>, the GitHub channel they mirror, so
+/// much the same shape as GitHub's. The releases carry <paramref name="mirroredChannel"/>, the GitHub channel they mirror, so
 /// a patch installed from either is the same release to the launcher.
 /// </summary>
-/// <param name="channel">The GitCode release channel.</param>
-public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel channel) : IReleaseSource
+/// <param name="mirroredChannel">The GitHub release channel this GitCode release source is mirroring</param>
+public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirroredChannel) : IReleaseSource
 {
     private const int MAX_PAGES = 10;
 
-    private ReleaseChannel Channel { get; } = channel;
+    private ReleaseChannel MirroredChannel { get; } = mirroredChannel;
 
-    public string Repository { get; } = channel.Repository;
+    private ReleaseChannel Channel { get; } = mirroredChannel.Mirror ?? throw new InvalidOperationException("GitCode release source requires a valid mirror channel");
+
+    public string Repository { get; } = mirroredChannel.Mirror.Repository;
 
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
@@ -46,7 +48,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel channel
             List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeJsonContext.Default.ListGitCodeRelease, cancellation)
                                                              .ConfigureAwait(false) ?? [];
 
-            releases.AddRange(items.Select(r => Convert(r) with { Channel = this.Channel }));
+            releases.AddRange(items.Select(r => Convert(r) with { Channel = this.MirroredChannel }));
             if (response.Headers.TryGetValues("total_page", out IEnumerable<string>? values)
              && int.TryParse(values.FirstOrDefault(), out int total))
             {

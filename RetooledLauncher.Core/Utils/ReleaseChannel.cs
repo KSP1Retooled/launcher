@@ -1,24 +1,48 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using JetBrains.Annotations;
 using KSP.Retooled.Launcher.Common.Extensions;
 
 namespace KSP.Retooled.Launcher.Utils;
 
+/// <summary>
+/// Release channel flags
+/// </summary>
 [Flags]
 public enum ChannelFlags : byte
 {
+    /// <summary>No channel flag</summary>
     NONE          = 0b0000,
+    /// <summary>This is a channel builtin to the launcher</summary>
     BUILTIN       = 0b0001,
+    /// <summary>This channel provides debug patches</summary>
     DEBUG         = 0b0010,
+    /// <summary>This channel does not provide versioned patches</summary>
     NOT_VERSIONED = 0b0100,
+    /// <summary>This channel provides patches from a local source</summary>
     LOCAL         = 0b1000
 }
 
-[JsonConverter(typeof(ReleaseChannelJsonConverter))]
+/// <summary>
+/// Release channel object
+/// </summary>
+/// <param name="Owner">Repository owner, unused for local channels</param>
+/// <param name="Name">Channel name</param>
+/// <param name="Flags">Channel flags</param>
+/// <param name="ID">Repository ID, either the GitHub or GitCode repo ID, optional</param>
+/// <param name="Mirror">The mirroring channel, optional</param>
+[PublicAPI, JsonConverter(typeof(ReleaseChannelJsonConverter))]
 public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null, ReleaseChannel? Mirror = null)
 {
+    /// <summary>
+    /// Debug channel name suffix
+    /// </summary>
     private const string DEBUG_SUFFIX = "#debug";
 
+    /// <summary>
+    /// Empty, default release channel
+    /// </summary>
     public static ReleaseChannel Empty { get; } = new(string.Empty, string.Empty);
 
     /// <summary>
@@ -54,6 +78,13 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
     private static bool IsValidRepoElement(string element) => !string.IsNullOrEmpty(element)
                                                            && element.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
+    /// <summary>
+    /// Tries to parse a ReleaseChannel<br/>
+    /// If the name matches a builtin channel, it's known reference will be used
+    /// </summary>
+    /// <param name="value">Channel value to parse</param>
+    /// <param name="channel">The parsed channel, if any</param>
+    /// <returns><see langword="true"/> if the channel was parsed, otherwise <see langword="false"/></returns>
     public static bool TryParse(string value, [NotNullWhen(true)] out ReleaseChannel? channel)
     {
         if (value.Equals(LauncherInfo.LocalChannel.Name, StringComparison.OrdinalIgnoreCase))
@@ -88,7 +119,7 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
         ReadOnlySpan<char> nameSpan = value.AsSpan(splits[1]);
         if (nameSpan.EndsWith(DEBUG_SUFFIX))
         {
-            isDebug = true;
+            isDebug  = true;
             nameSpan = nameSpan[..^DEBUG_SUFFIX.Length];
         }
 
@@ -99,9 +130,9 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
             return false;
         }
 
-        if (owner.Equals(LauncherInfo.ORGANIZATION, StringComparison.OrdinalIgnoreCase))
+        if (LauncherInfo.BuiltinChannels.TryGetValue(owner, out ImmutableArray<ReleaseChannel> builtinChannels))
         {
-            foreach (ReleaseChannel builtin in LauncherInfo.BuiltinChannels)
+            foreach (ReleaseChannel builtin in builtinChannels)
             {
                 if (builtin.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && builtin.IsDebug == isDebug)
                 {
@@ -111,8 +142,8 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
             }
         }
 
-
-        channel = new ReleaseChannel(owner, name, Flags: isDebug ? ChannelFlags.DEBUG : ChannelFlags.NONE);
+        ChannelFlags flags = isDebug ? ChannelFlags.DEBUG : ChannelFlags.NONE;
+        channel = new ReleaseChannel(owner, name, Flags: flags);
         return true;
     }
 
