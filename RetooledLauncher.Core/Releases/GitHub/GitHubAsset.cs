@@ -4,6 +4,9 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 internal sealed class GitHubAsset
 {
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 

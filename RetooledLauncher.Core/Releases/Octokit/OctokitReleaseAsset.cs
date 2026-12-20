@@ -13,7 +13,7 @@ public class OctokitReleaseAsset
 {
     public OctokitReleaseAsset() { }
 
-    public OctokitReleaseAsset(string url, int id, string nodeId, string name, string label, string state, string contentType, int size, int downloadCount,
+    public OctokitReleaseAsset(string url, long id, string nodeId, string name, string label, string state, string contentType, int size, int downloadCount,
                                DateTimeOffset createdAt, DateTimeOffset updatedAt, string browserDownloadUrl, Author uploader, string? digest)
     {
         this.Url = url;
@@ -34,7 +34,7 @@ public class OctokitReleaseAsset
 
     public string? Url { get; private set; }
 
-    public int Id { get; private set; }
+    public long Id { get; private set; }
 
     /// <summary>
     /// GraphQL Node Id

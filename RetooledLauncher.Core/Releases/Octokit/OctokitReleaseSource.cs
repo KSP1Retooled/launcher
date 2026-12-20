@@ -1,4 +1,4 @@
-﻿using KSP.Retooled.Launcher.Common.Exceptions;
+using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Utils;
 using Octokit;
 
@@ -14,7 +14,7 @@ public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) 
     /// <summary>
     /// Default API options
     /// </summary>
-    private static readonly ApiOptions Options = new() { PageCount = 10, PageSize = 100 };
+    private static readonly ApiOptions Options = new() { PageCount = 2, PageSize = 100 };
 
     /// <summary>
     /// GitHub API connection
@@ -71,16 +71,7 @@ public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) 
         List<Release> releases = new(octokitReleases.Count);
         foreach (OctokitRelease octokitRelease in octokitReleases)
         {
-            ReleaseAsset[] assets =
-            [
-                ..octokitRelease.Assets?.Select(octokitAsset => new ReleaseAsset(octokitAsset.Name!,
-                                                                                 octokitAsset.Size,
-                                                                                 octokitAsset.BrowserDownloadUrl!,
-                                                                                 octokitAsset.Url!,
-                                                                                 Sha256(octokitAsset.Digest)))
-               ?? []
-            ];
-
+            ReleaseAsset[] assets = [..octokitRelease.Assets?.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, Sha256(a.Digest), a.Id)) ?? []];
             Release release = new(octokitRelease.TagName!,
                                   octokitRelease.Name ?? string.Empty,
                                   octokitRelease.Prerelease,

@@ -14,7 +14,7 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 /// <param name="mirroredChannel">The GitHub release channel this GitCode release source is mirroring</param>
 public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirroredChannel) : IReleaseSource
 {
-    private const int MAX_PAGES = 10;
+    private const int MAX_PAGES = 2;
 
     private ReleaseChannel MirroredChannel { get; } = mirroredChannel;
 

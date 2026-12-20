@@ -13,7 +13,7 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 /// <param name="channel">A repository, with <see cref="ChannelFlags.DEBUG"/> for its debug patches.</param>
 public sealed class GitHubReleaseSource(HttpClient http, ReleaseChannel channel, string? token = null, GitHubMetadataCache? cache = null) : IReleaseSource
 {
-    private const int MAX_PAGES = 10;
+    private const int MAX_PAGES = 2;
     private readonly GitHubMetadataCache metadata = cache ?? GitHubMetadataCache.For(http);
 
     private ReleaseChannel Channel { get; } = channel;
@@ -244,7 +244,8 @@ public sealed class GitHubReleaseSource(HttpClient http, ReleaseChannel channel,
                                                                                                                a.Size,
                                                                                                                a.BrowserDownloadUrl,
                                                                                                                a.Url,
-                                                                                                               Sha256(a.Digest)))
+                                                                                                               Sha256(a.Digest),
+                                                                                                               a.Id))
                                                            ])
     {
         Created = r.CreatedAt ?? r.PublishedAt ?? DateTimeOffset.MinValue
