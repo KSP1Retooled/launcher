@@ -1,4 +1,4 @@
-using KSP.Retooled.Launcher.Common.Exceptions;
+﻿using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Utils;
 using Octokit;
 
@@ -9,7 +9,7 @@ namespace KSP.Retooled.Launcher.Releases.Octokit;
 /// </summary>
 /// <param name="client">GitHub client</param>
 /// <param name="channel">Release channel</param>
-public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) : IReleaseSource
+public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient downloadClient, ReleaseChannel channel) : IReleaseSource
 {
     /// <summary>
     /// Default API options
