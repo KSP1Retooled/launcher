@@ -1,80 +1,99 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Reflection;
+using JetBrains.Annotations;
 
 namespace KSP.Retooled.Launcher.Utils;
 
+[PublicAPI]
 public static class LauncherInfo
 {
     /// <summary>
-    /// Where releases come from until the release repository is settled; overridable in settings.
+    /// Retooled GitHub organization name
     /// </summary>
-    public const string DEFAULT_REPOSITORY = "KSP1Retooled/retooled";
+    public const string GITHUB_ORGANIZATION = "KSP1Retooled";
+    /// <summary>
+    /// Retooled GitCode organization name
+    /// </summary>
+    public const string GITCODE_ORGANIZATION = "ksp1retooled";
+    /// <summary>
+    /// Default repository name
+    /// </summary>
+    public const string DEFAULT_REPO = "retooled";
+    /// <summary>
+    /// Experimental repository name
+    /// </summary>
+    public const string EXPERIMENTAL_REPO = "experimental";
+    /// <summary>
+    /// Launcher repository name
+    /// </summary>
+    public const string LAUNCHER_REPO = "launcher";
 
     /// <summary>
-    /// Marks a channel that offers its repository's debug patches instead of the regular ones.
+    /// The GitCode (gitcode.com) copy of <see cref="DefaultChannel"/>, for when GitHub cannot be reached.
     /// </summary>
-    public const string DEBUG_SUFFIX = "#debug";
+    public static ReleaseChannel DefaultChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 8414095L);
+
+    /// <summary>
+    /// Where releases come from until the release repository is settled; overridable in settings.
+    /// </summary>
+    public static ReleaseChannel DefaultChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 1422958612L, Mirror: DefaultChannelMirror);
+
+    /// <summary>
+    /// The mirror default repository's releases with their debug patches; always offered.
+    /// </summary>
+    public static ReleaseChannel DebugChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 8414095L);
 
     /// <summary>
     /// The default repository's releases with their debug patches; always offered.
     /// </summary>
-    public const string DEBUG_CHANNEL = DEFAULT_REPOSITORY + DEBUG_SUFFIX;
+    public static ReleaseChannel DebugChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 1422958612L, Mirror: DebugChannelMirror);
 
     /// <summary>
     /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>); always
     /// offered.
     /// A release's patches are replaced in place when its pull request is built again.
     /// </summary>
-    public const string EXPERIMENTAL_CHANNEL = "KSP1Retooled/experimental";
+    public static ReleaseChannel ExperimentalChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.NOT_VERSIONED, ID: 1464911844L);
 
     /// <summary>
-    /// The GitCode (gitcode.com) copy of <see cref="DEFAULT_REPOSITORY"/>, for when GitHub cannot be reached.
+    /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>), always offered.
+    /// A release's patches are replaced in place when its pull request is built again. Debug version of this channel.
     /// </summary>
-    public const string DEFAULT_MIRROR = "ksp1retooled/retooled";
-
-    /// <summary>
-    /// Where the launcher itself is released.
-    /// </summary>
-    public const string REPOSITORY = "KSP1Retooled/launcher";
+    public static ReleaseChannel ExperimentalDebugChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO,
+                                                                         Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG | ChannelFlags.NOT_VERSIONED,
+                                                                         ID: 1464911844L);
 
     /// <summary>
     /// The channel of a patch installed from a local file; never a repository, which holds a '/'.
     /// </summary>
-    public const string LOCAL_CHANNEL = "local";
+    public static ReleaseChannel LocalChannel { get; } = new(string.Empty, "local", Flags: ChannelFlags.BUILTIN | ChannelFlags.LOCAL);
 
-    public static string Version { get; } = (Assembly.GetEntryAssembly() ?? typeof(LauncherInfo).Assembly)
-                                           .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                                          ?.InformationalVersion.Split('+')[0]
-                                         ?? "0.0.0";
+    /// <summary>
+    /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>); always
+    /// offered.
+    /// A release's patches are replaced in place when its pull request is built again.
+    /// </summary>
+    public static ReleaseChannel LauncherChannel { get; } = new(GITHUB_ORGANIZATION, LAUNCHER_REPO, ChannelFlags.BUILTIN, ID: 1446174886L);
+
+    /// <summary>
+    /// Retooled builtin channels
+    /// </summary>
+    public static FrozenDictionary<string, ImmutableArray<ReleaseChannel>> BuiltinChannels { get; } = new Dictionary<string, ImmutableArray<ReleaseChannel>>
+    {
+        [GITHUB_ORGANIZATION]  = [DefaultChannel, DebugChannel, ExperimentalChannel, ExperimentalDebugChannel, LauncherChannel],
+        [GITCODE_ORGANIZATION] = [DefaultChannelMirror, DebugChannelMirror],
+    }.ToFrozenDictionary();
+
+    /// <summary>
+    /// Current assembly version
+    /// </summary>
+    public static string Version { get; } = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                                                                                                           ?.InformationalVersion.Split('+')[0] ?? "0.1.0";
 
     /// <summary>
     /// Per-user data: <c>%LOCALAPPDATA%</c>, <c>~/Library/Application Support</c> or <c>~/.local/share</c>.
     /// </summary>
-    public static string DataDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-                                               Environment.SpecialFolderOption.Create),
-                     "KSPRetooled",
-                     "Launcher");
-
-    public static bool IsBuiltInChannel(string channel) => channel.Equals(DEFAULT_REPOSITORY, StringComparison.OrdinalIgnoreCase)
-                                                        || channel.Equals(DEBUG_CHANNEL, StringComparison.OrdinalIgnoreCase)
-                                                        || channel.Equals(EXPERIMENTAL_CHANNEL, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Whether the channel's releases are versions, each replacing the ones before it, rather than separate builds.
-    /// </summary>
-    public static bool IsVersionedChannel(string channel) => !RepositoryOf(channel).Equals(EXPERIMENTAL_CHANNEL, StringComparison.OrdinalIgnoreCase);
-
-    public static bool IsDebugChannel(string channel) => channel.EndsWith(DEBUG_SUFFIX, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The GitHub repository behind a channel.
-    /// </summary>
-    public static string RepositoryOf(string channel) => IsDebugChannel(channel) ? channel[..^DEBUG_SUFFIX.Length] : channel;
-
-    /// <summary>
-    /// The GitCode repository that mirrors a GitHub one, if any.
-    /// </summary>
-    public static string? MirrorOf(string repository) => repository.Equals(DEFAULT_REPOSITORY, StringComparison.OrdinalIgnoreCase)
-                                                             ? DEFAULT_MIRROR
-                                                             : null;
+    public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
+                                                               "KSPRetooled", "Launcher");
 }

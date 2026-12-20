@@ -33,6 +33,7 @@ public sealed class LauncherServiceTests : IDisposable
     private readonly FakePatches patches = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), $"retooled-launcher-{Guid.NewGuid():N}");
     private readonly Dictionary<string, string> stockTree;
+    private static readonly ReleaseChannel TestChannel = new("other", "repo");
 
     public LauncherServiceTests()
     {
@@ -409,7 +410,7 @@ public sealed class LauncherServiceTests : IDisposable
 
         Assert.Equal(InstallStatus.RETOOLED, info.Status);
         Assert.Equal("v1.0.0.rtpatch", info.InstalledTag);
-        Assert.Equal(LauncherInfo.LOCAL_CHANNEL, info.Release?.Channel);
+        Assert.Equal(LauncherInfo.LocalChannel, info.Release?.Channel);
         AssertTree(Expected("v1.0.0"), Installed());
 
         Assert.Equal(InstallStatus.STOCK, (await Service().UninstallAsync(this.Install)).Status);
@@ -449,7 +450,7 @@ public sealed class LauncherServiceTests : IDisposable
         LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), this.catalog, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0.rtpatch was put back", error.Message);
-        Assert.Equal(LauncherInfo.LOCAL_CHANNEL, KspInstall.Inspect(this.Install).Release?.Channel);
+        Assert.Equal(LauncherInfo.LocalChannel, KspInstall.Inspect(this.Install).Release?.Channel);
         AssertTree(Expected("v1.0.0"), Installed());
     }
 
@@ -457,20 +458,19 @@ public sealed class LauncherServiceTests : IDisposable
     public async Task AFailedUpgradePutsBackAReleaseOfAnotherChannel()
     {
         await Service()
-           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
+           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = TestChannel }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => Service().InstallAsync(this.Install, Get("v2.0.0"), ReleaseCatalog.Empty, cancellation: TestContext.Current.CancellationToken));
 
         Assert.Contains("v1.0.0 was put back", error.Message);
-        Assert.Equal("other/repo", KspInstall.Inspect(this.Install).Release?.Channel);
+        Assert.Equal(TestChannel, KspInstall.Inspect(this.Install).Release?.Channel);
         AssertTree(Expected("v1.0.0"), Installed());
     }
 
     [Fact]
     public async Task RollbackIsNotFooledByTheSameTagInAnotherChannel()
     {
-        await Service()
-           .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "other/repo" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
+        await Service().InstallAsync(this.Install, Get("v1.0.0") with { Channel = TestChannel }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
         File.Delete(this.patches.files["v1.0.0"]); // the cached patch is gone, so only the catalog could help
 
@@ -499,11 +499,11 @@ public sealed class LauncherServiceTests : IDisposable
     public async Task AReleaseOfAnotherChannelHasNoTagComparableWithThisOne()
     {
         InstallInfo info = await Service()
-                              .InstallAsync(this.Install, Get("v1.0.0") with { Channel = "a/b" }, this.catalog, cancellation: TestContext.Current.CancellationToken);
+                              .InstallAsync(this.Install, Get("v1.0.0") with { Channel = new ReleaseChannel("a", "b") }, this.catalog, cancellation: TestContext.Current.CancellationToken);
 
-        Assert.Equal("v1.0.0", info.InstalledTagIn("A/B"));
-        Assert.Equal(string.Empty, info.InstalledTagIn("c/d"));
-        Assert.Null(KspInstall.Inspect(this.Stock).InstalledTagIn("c/d"));
+        Assert.Equal("v1.0.0", info.InstalledTagIn(new ReleaseChannel("A", "B")));
+        Assert.Equal(string.Empty, info.InstalledTagIn(new ReleaseChannel("c", "d")));
+        Assert.Null(KspInstall.Inspect(this.Stock).InstalledTagIn(new ReleaseChannel("c", "d")));
     }
 
     [Fact]

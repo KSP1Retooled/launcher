@@ -39,6 +39,7 @@ public sealed class App : Application
                 .AddRetooledViewModels()
                 .AddRetooledLogging()
                 .AddRetooledHttpClients()
+                .AddCoreServices()
                 .AddSingleton<IDialogService>(provider =>
                  {
                      IViewLocator viewLocator     = new RetooledViewLocator();

@@ -10,20 +10,22 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 /// Lists a GitHub repository's published releases (drafts are dropped) through the REST API, following pagination.
 /// A token (e.g. <c>GITHUB_TOKEN</c>) is only needed for a private repository or to lift the anonymous rate limit.
 /// </summary>
-/// <param name="channel">A repository, with <see cref="LauncherInfo.DEBUG_SUFFIX"/> for its debug patches.</param>
-public sealed class GitHubReleaseSource(HttpClient http, string channel, string? token = null, GitHubMetadataCache? cache = null) : IReleaseSource
+/// <param name="channel">A repository, with <see cref="ChannelFlags.DEBUG"/> for its debug patches.</param>
+public sealed class GitHubReleaseSource(HttpClient http, ReleaseChannel channel, string? token = null, GitHubMetadataCache? cache = null) : IReleaseSource
 {
     private const int MAX_PAGES = 10;
     private readonly GitHubMetadataCache metadata = cache ?? GitHubMetadataCache.For(http);
 
-    public string Repository { get; } = LauncherInfo.RepositoryOf(channel);
+    private ReleaseChannel Channel { get; } = channel;
+
+    public string Repository { get; } = channel.Repository;
 
     // ReSharper disable once CognitiveComplexity
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
-        if (!IsValidRepository(this.Repository))
+        if (!this.Channel.IsValidRepository)
         {
-            throw new LauncherException($"'{this.Repository}' is not a GitHub repository (owner/name)");
+            throw new LauncherException($"'{this.Channel}' is not a GitHub repository (owner/name)");
         }
 
         GitHubMetadataCache.Scope scope = this.metadata.ForToken(token);
@@ -126,7 +128,7 @@ public sealed class GitHubReleaseSource(HttpClient http, string channel, string?
                 .Where(p => p is not null)
                 .SelectMany(p => p!.Items)
                 .Where(r => r?.Draft is false)
-                .Select(r => Convert(r!) with { Channel = channel })
+                .Select(r => Convert(r!) with { Channel = this.Channel })
     ];
 
     private void ObserveRateLimit(GitHubMetadataCache.Scope scope, HttpResponseMessage response)

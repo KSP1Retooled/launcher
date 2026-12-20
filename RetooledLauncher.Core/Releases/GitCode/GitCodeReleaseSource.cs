@@ -8,21 +8,25 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 
 /// <summary>
 /// Lists the releases of a GitCode (gitcode.com) repository that mirrors a GitHub one. Its API answers anonymously in
-/// much the same shape as GitHub's. The releases carry <paramref name="channel"/>, the GitHub channel they mirror, so
+/// much the same shape as GitHub's. The releases carry <paramref name="mirroredChannel"/>, the GitHub channel they mirror, so
 /// a patch installed from either is the same release to the launcher.
 /// </summary>
-/// <param name="repository">The GitCode repository (<c>owner/name</c>).</param>
-public sealed class GitCodeReleaseSource(HttpClient http, string channel, string repository) : IReleaseSource
+/// <param name="mirroredChannel">The GitHub release channel this GitCode release source is mirroring</param>
+public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirroredChannel) : IReleaseSource
 {
     private const int MAX_PAGES = 10;
 
-    public string Repository { get; } = repository;
+    private ReleaseChannel MirroredChannel { get; } = mirroredChannel;
+
+    private ReleaseChannel Channel { get; } = mirroredChannel.Mirror ?? throw new InvalidOperationException("GitCode release source requires a valid mirror channel");
+
+    public string Repository { get; } = mirroredChannel.Mirror.Repository;
 
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
-        if (!GitHubReleaseSource.IsValidRepository(this.Repository))
+        if (!this.Channel.IsValidRepository)
         {
-            throw new LauncherException($"'{this.Repository}' is not a GitCode repository (owner/name)");
+            throw new LauncherException($"'{this.Channel}' is not a GitCode repository (owner/name)");
         }
 
         List<Release> releases = [];
@@ -44,7 +48,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, string channel, string
             List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeJsonContext.Default.ListGitCodeRelease, cancellation)
                                                              .ConfigureAwait(false) ?? [];
 
-            releases.AddRange(items.Select(r => Convert(r) with { Channel = channel }));
+            releases.AddRange(items.Select(r => Convert(r) with { Channel = this.MirroredChannel }));
             if (response.Headers.TryGetValues("total_page", out IEnumerable<string>? values)
              && int.TryParse(values.FirstOrDefault(), out int total))
             {
