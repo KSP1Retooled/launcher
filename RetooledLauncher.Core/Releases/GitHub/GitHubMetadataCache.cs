@@ -68,8 +68,7 @@ public sealed class GitHubMetadataCache(string? directory = null, TimeProvider? 
         }
     }
 
-    private string PathFor(string repository) => Path.Combine(directory!,
-                                                              Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(repository.ToLowerInvariant()))) + ".json");
+    private string PathFor(string repository) => Path.Combine(directory!, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(repository.ToLowerInvariant()))) + ".json");
 
     internal sealed class Scope
     {
