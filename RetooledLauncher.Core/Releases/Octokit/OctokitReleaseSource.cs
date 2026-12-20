@@ -4,14 +4,26 @@ using Octokit;
 
 namespace KSP.Retooled.Launcher.Releases.Octokit;
 
+/// <summary>
+/// Octokit powered GitHub release source
+/// </summary>
+/// <param name="client">GitHub client</param>
+/// <param name="channel">Release channel</param>
 public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) : IReleaseSource
 {
+    /// <summary>
+    /// Default API options
+    /// </summary>
     private static readonly ApiOptions Options = new() { PageCount = 10, PageSize = 100 };
 
-    private IGitHubClient Client { get; } = client;
-
+    /// <summary>
+    /// GitHub API connection
+    /// </summary>
     private IApiConnection ApiConnection { get; } = new ApiConnection(client.Connection);
 
+    /// <summary>
+    /// Release channel to fetch from
+    /// </summary>
     private ReleaseChannel Channel { get; } = channel;
 
     /// <inheritdoc />
@@ -25,7 +37,11 @@ public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) 
         IReadOnlyList<OctokitRelease> octokitReleases;
         try
         {
-            octokitReleases = await GetAll().ConfigureAwait(false);
+            // Mostly copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Clients/ReleasesClient.cs
+            Uri endpoint = this.Channel.ID is not null
+                               ? ApiUrls.Releases(this.Channel.ID.Value)
+                               : ApiUrls.Releases(this.Channel.Owner, this.Channel.Name);
+            octokitReleases = await this.ApiConnection.GetAll<OctokitRelease>(endpoint, null, AcceptHeaders.StableVersion, Options).ConfigureAwait(false);
         }
         catch (RateLimitExceededException e)
         {
@@ -36,6 +52,22 @@ public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) 
             throw new LauncherException($"GitHub's API abuse limits triggered, try again in {e.RetryAfterSeconds ?? 60} seconds", e);
         }
 
+        return ConvertToLauncherRelease(octokitReleases);
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
+    {
+        yield break;
+    }
+
+    /// <summary>
+    /// Converts a list of <see cref="OctokitRelease"/> into a list of <see cref="Release"/>
+    /// </summary>
+    /// <param name="octokitReleases">Releases to convert</param>
+    /// <returns>A new list containing the converted releases</returns>
+    private static IReadOnlyList<Release> ConvertToLauncherRelease(IReadOnlyList<OctokitRelease> octokitReleases)
+    {
         List<Release> releases = new(octokitReleases.Count);
         foreach (OctokitRelease octokitRelease in octokitReleases)
         {
@@ -60,21 +92,6 @@ public class OctokitReleaseSource(IGitHubClient client, ReleaseChannel channel) 
         }
 
         return releases;
-    }
-
-    /// <inheritdoc />
-    public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
-    {
-        yield break;
-    }
-
-    // Mostly copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Clients/ReleasesClient.cs
-    private Task<IReadOnlyList<OctokitRelease>> GetAll()
-    {
-        Uri endpoint = this.Channel.ID is not null
-                           ? ApiUrls.Releases(this.Channel.ID.Value)
-                           : ApiUrls.Releases(this.Channel.Owner, this.Channel.Name);
-        return this.ApiConnection.GetAll<OctokitRelease>(endpoint, null, AcceptHeaders.StableVersion, Options);
     }
 
     /// <summary>

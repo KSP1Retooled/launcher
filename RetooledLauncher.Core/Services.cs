@@ -26,7 +26,7 @@ public static class Services
             return serviceCollection.AddSingleton<IResponseCache>(new OctokitResponseCache(responseCacheFile))
                                     .AddSingleton<IGitHubClient>(provider =>
                                      {
-                                         ProductHeaderValue header = new($"{nameof(KSP)}.{nameof(Retooled)}", LauncherInfo.Version);
+                                         ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
                                          IHttpMessageHandlerFactory handlerFactory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
                                          IHttpClient client = new HttpClientAdapter(() => handlerFactory.CreateHandler(GITHUB_CLIENT_NAME));
                                          IConnection connection = new Connection(header, client);

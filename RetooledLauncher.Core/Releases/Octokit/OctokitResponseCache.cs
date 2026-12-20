@@ -13,16 +13,19 @@ namespace KSP.Retooled.Launcher.Releases.Octokit;
 /// <summary>
 /// Octokit HTTP request response cache
 /// </summary>
-public sealed partial class OctokitResponseCache : IResponseCache
+internal sealed partial class OctokitResponseCache : IResponseCache
 {
-    [JsonSerializable(typeof(Dictionary<string, CacheEntry>))]
+    /// <summary>
+    /// Cache entry serialization context
+    /// </summary>
+    [JsonSerializable(typeof(Dictionary<string, Entry>))]
     [JsonSourceGenerationOptions(WriteIndented = true)]
-    private sealed partial class SerializerContext : JsonSerializerContext;
+    private sealed partial class Context : JsonSerializerContext;
 
     /// <summary>
     /// Serialized cache entry
     /// </summary>
-    private sealed class CacheEntry
+    private sealed class Entry
     {
         public required string Body { get; init; }
 
@@ -36,15 +39,15 @@ public sealed partial class OctokitResponseCache : IResponseCache
 
         public required Dictionary<string, string> Links { get; init; }
 
-        public required List<string> OAuthScopes { get; init; }
+        public required string[] OAuthScopes { get; init; }
 
-        public required List<string> AcceptedOAuthScopes { get; init; }
+        public required string[] AcceptedOAuthScopes { get; init; }
 
         public long ServerTimeDifferenceTicks { get; init; }
     }
 
     private readonly FileInfo file;
-    private readonly Dictionary<string, CacheEntry> cache;
+    private readonly Dictionary<string, Entry> cache;
     private readonly SemaphoreSlim cacheLock = new(1, 1);
 
     /// <summary>
@@ -62,7 +65,7 @@ public sealed partial class OctokitResponseCache : IResponseCache
 
         if (!TryLoadCache(this.file, out this.cache!))
         {
-            this.cache = new Dictionary<string, CacheEntry>(10);
+            this.cache = new Dictionary<string, Entry>(10);
         }
     }
 
@@ -80,11 +83,11 @@ public sealed partial class OctokitResponseCache : IResponseCache
 
         try
         {
-            if (!this.cache.TryGetValue(key, out CacheEntry? entry)) return null;
+            if (!this.cache.TryGetValue(key, out Entry? entry)) return null;
 
             Dictionary<string, Uri> links = entry.Links.ToDictionary(p => p.Key, p => new Uri(p.Value));
-            ApiInfo apiInfo = new(links, entry.OAuthScopes, entry.AcceptedOAuthScopes, entry.ETag, null, TimeSpan.FromTicks(entry.ServerTimeDifferenceTicks));
-            return new CachedResponse.V1(entry.Body, entry.Headers, apiInfo, entry.StatusCode, entry.ContentType);
+            ApiInfo apiInfo = new(links, [..entry.OAuthScopes], [..entry.AcceptedOAuthScopes], entry.ETag, null, TimeSpan.FromTicks(entry.ServerTimeDifferenceTicks));
+            return new CachedResponse.V1(entry.Body, new Dictionary<string, string>(entry.Headers), apiInfo, entry.StatusCode, entry.ContentType);
         }
         finally
         {
@@ -102,7 +105,7 @@ public sealed partial class OctokitResponseCache : IResponseCache
         if (request.Method != HttpMethod.Get || cachedResponse.Body is not string body) return;
 
         string key = GetCacheKey(request);
-        CacheEntry entry = new()
+        Entry entry = new()
         {
             Body = body,
             Headers = new Dictionary<string, string>(cachedResponse.Headers),
@@ -124,7 +127,7 @@ public sealed partial class OctokitResponseCache : IResponseCache
 
             await using (FileStream writeStream = temp.Create())
             {
-                await JsonSerializer.SerializeAsync(writeStream, this.cache, SerializerContext.Default.DictionaryStringCacheEntry).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(writeStream, this.cache, Context.Default.DictionaryStringEntry).ConfigureAwait(false);
             }
 
             temp.MoveTo(this.file.FullName, true);
@@ -145,7 +148,7 @@ public sealed partial class OctokitResponseCache : IResponseCache
     /// <param name="file">File to load</param>
     /// <param name="cache">Loaded cache, if any</param>
     /// <returns><see langword="true"/> if the cache was loaded, otherwise <see langword="false"/></returns>
-    private static bool TryLoadCache(FileInfo file, [NotNullWhen(true)] out Dictionary<string, CacheEntry>? cache)
+    private static bool TryLoadCache(FileInfo file, [NotNullWhen(true)] out Dictionary<string, Entry>? cache)
     {
         if (!file.Exists)
         {
@@ -156,7 +159,7 @@ public sealed partial class OctokitResponseCache : IResponseCache
         try
         {
             using FileStream readStream = file.OpenRead();
-            cache = JsonSerializer.Deserialize<Dictionary<string, CacheEntry>>(readStream, SerializerContext.Default.DictionaryStringCacheEntry);
+            cache = JsonSerializer.Deserialize<Dictionary<string, Entry>>(readStream, Context.Default.DictionaryStringEntry);
             return cache is not null;
         }
         catch
