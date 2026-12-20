@@ -58,9 +58,9 @@ public sealed class MirrorTests
         FakeHttp http = new();
         http.Json(GITCODE_LIST, GITCODE_JSON);
 
-        Release release = Assert.Single(await new GitCodeReleaseSource(new HttpClient(http), LauncherInfo.DebugChannelMirror).GetReleasesAsync(TestContext.Current.CancellationToken));
+        Release release = Assert.Single(await new GitCodeReleaseSource(new HttpClient(http), LauncherInfo.DebugChannel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal(LauncherInfo.DebugChannel.ToString().ToLowerOrdinal(), release.Channel?.ToString());
+        Assert.Equal(LauncherInfo.DebugChannel.ToString(), release.Channel?.ToString());
         Assert.True(release.Prerelease);
         Assert.Equal("https://gitcode.com/ksp1retooled/retooled/releases/1.13.0-rc6", release.PageUrl);
         ReleaseAsset asset = Assert.Single(release.Assets);

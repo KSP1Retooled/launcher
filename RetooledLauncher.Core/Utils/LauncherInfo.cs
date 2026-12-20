@@ -15,7 +15,7 @@ public static class LauncherInfo
     /// <summary>
     /// Retooled GitCode organization name
     /// </summary>
-    public const string GITCODE_ORGANIZATION = "ksp1etooled";
+    public const string GITCODE_ORGANIZATION = "ksp1retooled";
     /// <summary>
     /// Default repository name
     /// </summary>
