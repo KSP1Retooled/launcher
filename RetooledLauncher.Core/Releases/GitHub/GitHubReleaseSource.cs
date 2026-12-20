@@ -244,17 +244,10 @@ public sealed class GitHubReleaseSource(HttpClient http, ReleaseChannel channel,
                                                                                                                a.Size,
                                                                                                                a.BrowserDownloadUrl,
                                                                                                                a.Url,
-                                                                                                               Sha256(a.Digest),
+                                                                                                               a.Digest,
                                                                                                                a.Id))
                                                            ])
     {
         Created = r.CreatedAt ?? r.PublishedAt ?? DateTimeOffset.MinValue
     };
-
-    /// <summary>
-    /// GitHub (and GitCode) report digests as <c>sha256:&lt;hex&gt;</c>.
-    /// </summary>
-    internal static string? Sha256(string? digest) => digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                                                          ? digest[7..].ToLowerInvariant()
-                                                          : null;
 }

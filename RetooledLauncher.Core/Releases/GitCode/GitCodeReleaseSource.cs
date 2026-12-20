@@ -97,6 +97,6 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
                                                                                         a.Size ?? 0,
                                                                                         a.BrowserDownloadUrl,
                                                                                         a.BrowserDownloadUrl,
-                                                                                        GitHubReleaseSource.Sha256(a.Digest)))
+                                                                                        a.Digest))
                                                      ]);
 }

@@ -71,7 +71,9 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
         List<Release> releases = new(octokitReleases.Count);
         foreach (OctokitRelease octokitRelease in octokitReleases)
         {
-            ReleaseAsset[] assets = [..octokitRelease.Assets?.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, Sha256(a.Digest), a.Id)) ?? []];
+            ReleaseAsset[] assets = octokitRelease.Assets is not null
+                                        ? [..octokitRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, a.Digest, a.Id))]
+                                        : [];
             Release release = new(octokitRelease.TagName!,
                                   octokitRelease.Name ?? string.Empty,
                                   octokitRelease.Prerelease,
@@ -85,10 +87,5 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
         return releases;
     }
 
-    /// <summary>
-    /// GitHub (and GitCode) report digests as <c>sha256:&lt;hex&gt;</c>.
-    /// </summary>
-    private static string? Sha256(string? digest) => digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                                                         ? digest[7..].ToLowerOrdinal()
-                                                         : null;
+
 }
