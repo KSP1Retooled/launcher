@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -27,7 +28,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
     /// </summary>
     private sealed class Entry
     {
-        public required string Body { get; init; }
+        public string? Body { get; init; }
 
         public required Dictionary<string, string> Headers { get; init; }
 
@@ -46,9 +47,10 @@ internal sealed partial class GitHubResponseCache : IResponseCache
         public long ServerTimeDifferenceTicks { get; init; }
     }
 
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new();
+
     private readonly FileInfo file;
     private readonly Dictionary<string, Entry> cache;
-    private readonly SemaphoreSlim cacheLock = new(1, 1);
 
     /// <summary>
     /// Creates a new response cache over the given file
@@ -79,7 +81,8 @@ internal sealed partial class GitHubResponseCache : IResponseCache
         if (request.Method != HttpMethod.Get) return null;
 
         string key = GetCacheKey(request);
-        await this.cacheLock.WaitAsync().ConfigureAwait(false);
+        SemaphoreSlim fileLock = GetFileLock(this.file);
+        await fileLock.WaitAsync().ConfigureAwait(false);
 
         try
         {
@@ -91,7 +94,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
         }
         finally
         {
-            this.cacheLock.Release();
+            fileLock.Release();
         }
     }
 
@@ -102,25 +105,27 @@ internal sealed partial class GitHubResponseCache : IResponseCache
     /// <param name="cachedResponse">Response to insert in the cache</param>
     public async Task SetAsync(IRequest request, CachedResponse.V1 cachedResponse)
     {
-        if (request.Method != HttpMethod.Get || cachedResponse.Body is not string body) return;
+        if (request.Method != HttpMethod.Get || cachedResponse.Body is not null and not string) return;
 
         string key = GetCacheKey(request);
         Entry entry = new()
         {
-            Body = body,
+            Body = cachedResponse.Body as string,
             Headers = new Dictionary<string, string>(cachedResponse.Headers),
             StatusCode = cachedResponse.StatusCode,
             ContentType = cachedResponse.ContentType,
             ETag = cachedResponse.ApiInfo.Etag,
-            Links = cachedResponse.ApiInfo.Links.ToDictionary(pair => pair.Key, pair => pair.Value.ToString()),
+            Links = cachedResponse.ApiInfo.Links.ToDictionary(p => p.Key, p => p.Value.ToString()),
             OAuthScopes = [..cachedResponse.ApiInfo.OauthScopes],
             AcceptedOAuthScopes = [..cachedResponse.ApiInfo.AcceptedOauthScopes],
             ServerTimeDifferenceTicks = cachedResponse.ApiInfo.ServerTimeDifference.Ticks
         };
 
-        await this.cacheLock.WaitAsync().ConfigureAwait(false);
+        SemaphoreSlim fileLock = GetFileLock(this.file);
+        await fileLock.WaitAsync().ConfigureAwait(false);
 
-        FileInfo temp = new($"{this.file.FullName}.{Guid.NewGuid():N}.tmp");
+        string tempPath = $"{this.file.FullName}.{Guid.NewGuid():N}.tmp";
+        FileInfo temp = new(tempPath);
         try
         {
             this.cache[key] = entry;
@@ -131,13 +136,14 @@ internal sealed partial class GitHubResponseCache : IResponseCache
             }
 
             temp.MoveTo(this.file.FullName, true);
+            this.file.Refresh();
         }
         finally
         {
-            this.cacheLock.Release();
-            if (temp.Exists)
+            fileLock.Release();
+            if (File.Exists(tempPath))
             {
-                temp.Delete();
+                File.Delete(tempPath);
             }
         }
     }
@@ -174,7 +180,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
     /// </summary>
     /// <param name="request">Request to generate the cache key for</param>
     /// <returns>A SHA256 cache key for the given request</returns>
-    private static string GetCacheKey(IRequest request)
+    internal static string GetCacheKey(IRequest request)
     {
         StringBuilder builder = new(256);
 
@@ -215,4 +221,11 @@ internal sealed partial class GitHubResponseCache : IResponseCache
 
         return Convert.ToHexString(hash);
     }
+
+    /// <summary>
+    /// Gets the semaphore for the given file
+    /// </summary>
+    /// <param name="file">File to get the semaphore for</param>
+    /// <returns>The semaphore lock instance for this file</returns>
+    internal static SemaphoreSlim GetFileLock(FileInfo file) => FileLocks.GetOrAdd(file.FullName, _ => new SemaphoreSlim(1, 1));
 }
