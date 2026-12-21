@@ -14,7 +14,7 @@ using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
-using KSP.Retooled.Launcher.Releases.Octokit;
+using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch.Exceptions;
@@ -33,8 +33,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly ILauncherService launcherService;
     private readonly IDialogService dialogService;
     private readonly ILoggerFactory loggerFactory;
-    private readonly IGitHubClient gitHubClient;
-    private readonly IOctokitDownloadClient downloadClient;
+    private readonly IGitHubClient githubClient;
+    private readonly IGitHubDownloadClient downloadClient;
 
     // a short connect timeout, so an unreachable GitHub turns to the mirror quickly
     private readonly HttpClient http;
@@ -47,14 +47,14 @@ public sealed partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? releaseRefresh;
 
     public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, ILauncherService launcherService,
-                         IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient, ILogBuffer logBuffer, HttpClient http)
+                         IGitHubClient githubClient, IGitHubDownloadClient downloadClient, ILogBuffer logBuffer, HttpClient http)
     {
         this.settings = settings;
         this.loggerFactory = loggerFactory;
         this.Logger = loggerFactory.CreateLogger<MainViewModel>();
         this.dialogService = dialogService;
         this.launcherService = launcherService;
-        this.gitHubClient = gitHubClient;
+        this.githubClient = githubClient;
         this.downloadClient = downloadClient;
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
@@ -275,7 +275,7 @@ public sealed partial class MainViewModel : ViewModelBase
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         try
         {
-            IReadOnlyList<Release> releases = await new OctokitReleaseSource(this.gitHubClient, this.downloadClient, LauncherInfo.LauncherChannel).GetReleasesAsync(timeout.Token);
+            IReadOnlyList<Release> releases = await new GitHubReleaseSource(this.githubClient, this.downloadClient, LauncherInfo.LauncherChannel).GetReleasesAsync(timeout.Token);
 
             this.LauncherUpdate = new ReleaseCatalog(releases).NewerThan(LauncherInfo.Version);
         }
@@ -680,7 +680,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.gitHubClient, this.downloadClient, this.Channel, this.token, this.settings.PreferredMirror, this.Logger);
+    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.githubClient, this.downloadClient, this.Channel, this.token, this.settings.PreferredMirror, this.Logger);
 
     private void Inspect()
     {

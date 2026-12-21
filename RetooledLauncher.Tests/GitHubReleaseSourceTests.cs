@@ -1,5 +1,5 @@
 ﻿using KSP.Retooled.Launcher.Common;
-using KSP.Retooled.Launcher.Releases.Octokit;
+using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
 using Octokit;
@@ -18,15 +18,15 @@ public sealed class GitHubReleaseSourceTests
     private static readonly ReleaseChannel TestChannel = new("o", "r");
     private static readonly ReleaseChannel TestDebugChannel = TestChannel with { Flags = ChannelFlags.DEBUG };
 
-    private (IGitHubClient, IOctokitDownloadClient) FromHttp(FakeHttp http)
+    private (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
     {
         ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
-        IGitHubClient gitHubClient = new GitHubClient(connection);
+        IGitHubClient githubClient = new GitHubClient(connection);
 
-        IOctokitDownloadClient downloadClient = RestService.ForGenerated<IOctokitDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+        IGitHubDownloadClient downloadClient = RestService.ForGenerated<IGitHubDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
 
-        return (gitHubClient, downloadClient);
+        return (githubClient, downloadClient);
     }
 
     public static readonly (ReleaseChannel, string)[] AChannelPicksItsOwnPatchFromItsRepositoryData =
@@ -48,8 +48,8 @@ public sealed class GitHubReleaseSourceTests
                       ] } ]
                   """);
 
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        Release release = Assert.Single(await new OctokitReleaseSource(gitHubClient, downloadClient, channel).GetReleasesAsync(TestContext.Current.CancellationToken));
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        Release release = Assert.Single(await new GitHubReleaseSource(githubClient, downloadClient, channel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(channel, release.Channel);
         Assert.Equal(expected, release.PatchFor(Platform.WINDOWS)?.Name);
@@ -96,8 +96,8 @@ public sealed class GitHubReleaseSourceTests
         http.Json(PAGE2,
                   """[ { "tag_name": "v1.0.0", "prerelease": false, "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": [] } ]""");
 
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        IReadOnlyList<Release> releases = await new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        IReadOnlyList<Release> releases = await new GitHubReleaseSource(githubClient, downloadClient, TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1.1.0-beta.1", "v1.0.0"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal(TestChannel, r.Channel));

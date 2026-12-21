@@ -1,7 +1,7 @@
 using System.Text.Json;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases.GitCode;
-using KSP.Retooled.Launcher.Releases.Octokit;
+using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.Logging;
@@ -15,7 +15,7 @@ namespace KSP.Retooled.Launcher.Releases;
 /// preferred host, and from the other if that fails; a patch is downloaded from the preferred host, falling back to
 /// the other's copy of the same release. The asset's size and digest are checked either way.
 /// </summary>
-public sealed class MirroredReleaseSource(OctokitReleaseSource github,
+public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                           GitCodeReleaseSource gitcode,
                                           ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                           ILogger? logger = null) : IReleaseSource
@@ -103,14 +103,14 @@ public sealed class MirroredReleaseSource(OctokitReleaseSource github,
     /// GitHub alone.
     /// </summary>
     public static IReleaseSource For(HttpClient http,
-                                     IGitHubClient gitHubClient,
-                                     IOctokitDownloadClient downloadClient,
+                                     IGitHubClient githubClient,
+                                     IGitHubDownloadClient downloadClient,
                                      ReleaseChannel channel,
                                      string? token = null,
                                      ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                      ILogger? logger = null)
     {
-        OctokitReleaseSource github = new(gitHubClient, downloadClient, channel);
+        GitHubReleaseSource github = new(githubClient, downloadClient, channel);
         return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
                                                new GitCodeReleaseSource(http, channel),

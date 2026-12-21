@@ -1,13 +1,13 @@
 ﻿using JetBrains.Annotations;
 using Refit;
 
-namespace KSP.Retooled.Launcher.Releases.Octokit;
+namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// GitHub download client interface
 /// </summary>
 [PublicAPI]
-public interface IOctokitDownloadClient
+public interface IGitHubDownloadClient
 {
     // TODO csavard: change these two to return a Task<Stream>
 

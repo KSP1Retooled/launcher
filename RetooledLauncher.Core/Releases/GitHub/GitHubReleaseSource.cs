@@ -2,14 +2,14 @@
 using KSP.Retooled.Launcher.Utils;
 using Octokit;
 
-namespace KSP.Retooled.Launcher.Releases.Octokit;
+namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// Octokit powered GitHub release source
 /// </summary>
 /// <param name="client">GitHub client</param>
 /// <param name="channel">Release channel</param>
-public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient downloadClient, ReleaseChannel channel) : IReleaseSource
+public class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadClient downloadClient, ReleaseChannel channel) : IReleaseSource
 {
     /// <summary>
     /// Default API options
@@ -21,7 +21,7 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     /// </summary>
     private IApiConnection ApiConnection { get; } = new ApiConnection(client.Connection);
 
-    private IOctokitDownloadClient DownloadClient { get; } = downloadClient;
+    private IGitHubDownloadClient DownloadClient { get; } = downloadClient;
 
     /// <summary>
     /// Release channel to fetch from
@@ -36,14 +36,14 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
             throw new LauncherException($"'{this.Channel}' is not a GitHub repository (owner/name)");
         }
 
-        IReadOnlyList<OctokitRelease> octokitReleases;
+        IReadOnlyList<GitHubRelease> githubReleases;
         try
         {
             // Mostly copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Clients/ReleasesClient.cs
             Uri endpoint = this.Channel.ID is not null
                                ? ApiUrls.Releases(this.Channel.ID.Value)
                                : ApiUrls.Releases(this.Channel.Owner, this.Channel.Name);
-            octokitReleases = await this.ApiConnection.GetAll<OctokitRelease>(endpoint, null, AcceptHeaders.StableVersion, Options).ConfigureAwait(false);
+            githubReleases = await this.ApiConnection.GetAll<GitHubRelease>(endpoint, null, AcceptHeaders.StableVersion, Options).ConfigureAwait(false);
         }
         catch (RateLimitExceededException e)
         {
@@ -54,7 +54,7 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
             throw new LauncherException($"GitHub's API abuse limits triggered, try again in {e.RetryAfterSeconds ?? 60} seconds", e);
         }
 
-        return ConvertToLauncherRelease(octokitReleases);
+        return ConvertToLauncherRelease(githubReleases);
     }
 
     /// <inheritdoc />
@@ -70,26 +70,26 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     }
 
     /// <summary>
-    /// Converts a list of <see cref="OctokitRelease"/> into a list of <see cref="Release"/>
+    /// Converts a list of <see cref="GitHubRelease"/> into a list of <see cref="Release"/>
     /// </summary>
-    /// <param name="octokitReleases">Releases to convert</param>
+    /// <param name="githubReleases">Releases to convert</param>
     /// <returns>A new list containing the converted releases</returns>
-    private IReadOnlyList<Release> ConvertToLauncherRelease(IReadOnlyList<OctokitRelease> octokitReleases)
+    private IReadOnlyList<Release> ConvertToLauncherRelease(IReadOnlyList<GitHubRelease> githubReleases)
     {
-        List<Release> releases = new(octokitReleases.Count);
-        foreach (OctokitRelease octokitRelease in octokitReleases)
+        List<Release> releases = new(githubReleases.Count);
+        foreach (GitHubRelease githubRelease in githubReleases)
         {
-            if (octokitRelease.Draft) continue;
+            if (githubRelease.Draft) continue;
 
-            ReleaseAsset[] assets = octokitRelease.Assets is not null
-                                        ? [..octokitRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, a.Digest, a.Id))]
+            ReleaseAsset[] assets = githubRelease.Assets is not null
+                                        ? [..githubRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, a.Digest, a.Id))]
                                         : [];
-            Release release = new(octokitRelease.TagName!,
-                                  octokitRelease.Name ?? string.Empty,
-                                  octokitRelease.Prerelease,
-                                  octokitRelease.PublishedAt ?? octokitRelease.CreatedAt,
-                                  octokitRelease.Body ?? string.Empty,
-                                  octokitRelease.HtmlUrl!,
+            Release release = new(githubRelease.TagName!,
+                                  githubRelease.Name ?? string.Empty,
+                                  githubRelease.Prerelease,
+                                  githubRelease.PublishedAt ?? githubRelease.CreatedAt,
+                                  githubRelease.Body ?? string.Empty,
+                                  githubRelease.HtmlUrl!,
                                   assets)
             {
                 Channel = this.Channel

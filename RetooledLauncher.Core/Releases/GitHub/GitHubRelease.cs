@@ -4,19 +4,19 @@ using System.Globalization;
 using JetBrains.Annotations;
 using Octokit;
 
-namespace KSP.Retooled.Launcher.Releases.Octokit;
+namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// This is mostly entirely copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/Release.cs
 /// </summary>
 [PublicAPI, DebuggerDisplay("{DebuggerDisplay,nq}")]
-public class OctokitRelease
+public class GitHubRelease
 {
-    public OctokitRelease() { }
+    public GitHubRelease() { }
 
-    public OctokitRelease(string url, string htmlUrl, string assetsUrl, string uploadUrl, long id, string nodeId, string tagName, string targetCommitish, string name, string body,
+    public GitHubRelease(string url, string htmlUrl, string assetsUrl, string uploadUrl, long id, string nodeId, string tagName, string targetCommitish, string name, string body,
                           bool draft, bool prerelease, DateTimeOffset createdAt, DateTimeOffset? publishedAt, Author author, string tarballUrl, string zipballUrl,
-                          IReadOnlyList<OctokitReleaseAsset> assets)
+                          IReadOnlyList<GitHubReleaseAsset> assets)
     {
         this.Url = url;
         this.HtmlUrl = htmlUrl;
@@ -39,7 +39,7 @@ public class OctokitRelease
     }
 
     [SuppressMessage("Microsoft.Design", "CA1054:UriParametersShouldNotBeStrings", MessageId = "0#")]
-    public OctokitRelease(string uploadUrl)
+    public GitHubRelease(string uploadUrl)
     {
         this.UploadUrl = uploadUrl;
     }
@@ -81,7 +81,7 @@ public class OctokitRelease
 
     public string? ZipballUrl { get; private set; }
 
-    public IReadOnlyList<OctokitReleaseAsset>? Assets { get; private set; }
+    public IReadOnlyList<GitHubReleaseAsset>? Assets { get; private set; }
 
     internal string DebuggerDisplay => string.Format(CultureInfo.InvariantCulture, "Name: {0} PublishedAt: {1}", this.Name, this.PublishedAt);
 }

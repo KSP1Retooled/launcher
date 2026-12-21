@@ -3,17 +3,17 @@ using System.Globalization;
 using JetBrains.Annotations;
 using Octokit;
 
-namespace KSP.Retooled.Launcher.Releases.Octokit;
+namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// This is mostly entire copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/ReleaseAsset.cs
 /// </summary>
 [PublicAPI, DebuggerDisplay("{DebuggerDisplay,nq}")]
-public class OctokitReleaseAsset
+public class GitHubReleaseAsset
 {
-    public OctokitReleaseAsset() { }
+    public GitHubReleaseAsset() { }
 
-    public OctokitReleaseAsset(string url, long id, string nodeId, string name, string label, string state, string contentType, int size, int downloadCount,
+    public GitHubReleaseAsset(string url, long id, string nodeId, string name, string label, string state, string contentType, int size, int downloadCount,
                                DateTimeOffset createdAt, DateTimeOffset updatedAt, string browserDownloadUrl, Author uploader, string? digest)
     {
         this.Url = url;

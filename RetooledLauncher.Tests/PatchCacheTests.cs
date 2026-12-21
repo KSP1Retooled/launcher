@@ -3,7 +3,7 @@ using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
-using KSP.Retooled.Launcher.Releases.Octokit;
+using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
 using Octokit;
@@ -44,15 +44,15 @@ public sealed class PatchCacheTests : IDisposable
                                                                                                         tag.GetHashCode())
                                                                                    ]);
 
-    private (IGitHubClient, IOctokitDownloadClient) FromHttp(FakeHttp http)
+    private (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
     {
         ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
-        IGitHubClient gitHubClient = new GitHubClient(connection);
+        IGitHubClient githubClient = new GitHubClient(connection);
 
-        IOctokitDownloadClient downloadClient = RestService.ForGenerated<IOctokitDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+        IGitHubDownloadClient downloadClient = RestService.ForGenerated<IGitHubDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
 
-        return (gitHubClient, downloadClient);
+        return (githubClient, downloadClient);
     }
 
     [Fact]
@@ -62,8 +62,8 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"v1".GetHashCode()}", bytes);
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        PatchCache cache = new(client, new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel), this.root);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        PatchCache cache = new(client, new GitHubReleaseSource(githubClient, downloadClient, TestChannel), this.root);
         Release release = WithPatch("v1", bytes, true);
 
         string path = await cache.GetPatchAsync(release, Platform.LINUX, null, CancellationToken.None);
@@ -79,8 +79,8 @@ public sealed class PatchCacheTests : IDisposable
         byte[] second = [.."second build"u8];
         FakeHttp http = new();
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        PatchCache cache = new(client, new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel), this.root);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        PatchCache cache = new(client, new GitHubReleaseSource(githubClient, downloadClient, TestChannel), this.root);
 
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"pr-1".GetHashCode()}", first);
         string old = await cache.GetPatchAsync(WithPatch("pr-1", first, true), Platform.LINUX, null, CancellationToken.None);
@@ -104,10 +104,10 @@ public sealed class PatchCacheTests : IDisposable
                    bytes);
 
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
 
         PatchCache cache = new(client,
-                               MirroredReleaseSource.For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel, "secret"), this.root);
+                               MirroredReleaseSource.For(client, githubClient, downloadClient, LauncherInfo.DefaultChannel, "secret"), this.root);
 
         Release release = new("v1",
                               string.Empty,
@@ -137,8 +137,8 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"v1".GetHashCode()}", [.."tampered!!!"u8]);
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        PatchCache cache = new(client, new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel), this.root);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        PatchCache cache = new(client, new GitHubReleaseSource(githubClient, downloadClient, TestChannel), this.root);
 
         await Assert.ThrowsAsync<LauncherException>(() =>
                                                         cache.GetPatchAsync(WithPatch("v1", [.."patch bytes"u8], true),
@@ -156,8 +156,8 @@ public sealed class PatchCacheTests : IDisposable
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"v1".GetHashCode()}", [1]);
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"release/v2".GetHashCode()}", [2]);
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        PatchCache cache = new(client, new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel), this.root);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        PatchCache cache = new(client, new GitHubReleaseSource(githubClient, downloadClient, TestChannel), this.root);
         string old = await cache.GetPatchAsync(WithPatch("v1", [1], false), Platform.LINUX, null, CancellationToken.None);
         string kept = await cache.GetPatchAsync(WithPatch("release/v2", [2], false),
                                                 Platform.LINUX,
@@ -175,8 +175,8 @@ public sealed class PatchCacheTests : IDisposable
         FakeHttp http = new();
         http.Bytes($"https://api.github.com/repos/{TestChannel.Owner}/{TestChannel.Name}/releases/assets/{"v1".GetHashCode()}", [1, 2, 3]);
         HttpClient client = new(http);
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
-        PatchCache cache = new(client, new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel), this.root);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        PatchCache cache = new(client, new GitHubReleaseSource(githubClient, downloadClient, TestChannel), this.root);
         Release release = WithPatch("v1", [1, 2, 3], false);
 
         string first = await cache.GetPatchAsync(release with { Channel = new ReleaseChannel("a", "one") },
@@ -200,9 +200,9 @@ public sealed class PatchCacheTests : IDisposable
         string file = Path.Combine(this.root, "mine.rtpatch");
         FakeHttp http = new();
         HttpClient client = new(new FakeHttp());
-        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
         PatchCache cache = new(client,
-                               new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel),
+                               new GitHubReleaseSource(githubClient, downloadClient, TestChannel),
                                Path.Combine(this.root, "cache"));
 
         File.WriteAllBytes(file, [1, 2, 3]);

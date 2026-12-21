@@ -8,12 +8,12 @@ using Octokit;
 using Octokit.Caching;
 using Octokit.Internal;
 
-namespace KSP.Retooled.Launcher.Releases.Octokit;
+namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// Octokit HTTP request response cache
 /// </summary>
-internal sealed partial class OctokitResponseCache : IResponseCache
+internal sealed partial class GitHubResponseCache : IResponseCache
 {
     /// <summary>
     /// Cache entry serialization context
@@ -54,7 +54,7 @@ internal sealed partial class OctokitResponseCache : IResponseCache
     /// Creates a new response cache over the given file
     /// </summary>
     /// <param name="file">File to save the cache to</param>
-    public OctokitResponseCache(FileInfo file)
+    public GitHubResponseCache(FileInfo file)
     {
         this.file = file;
 

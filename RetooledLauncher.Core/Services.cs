@@ -1,12 +1,11 @@
 ﻿using System.Net.Http.Headers;
-using KSP.Retooled.Launcher.Releases.Octokit;
+using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Octokit;
 using Octokit.Caching;
 using Octokit.Internal;
 using Refit;
-
 using ProductHeaderValue = Octokit.ProductHeaderValue;
 
 namespace KSP.Retooled.Launcher;
@@ -53,8 +52,8 @@ public static class Services
 
             // Create required services
             FileInfo responseCacheFile = new(Path.Combine(LauncherInfo.DataDirectory, "metadata", "github_cache.json"));
-            serviceCollection.AddSingleton<IResponseCache>(new OctokitResponseCache(responseCacheFile))
-                             .AddRefitGeneratedClient<IOctokitDownloadClient>(RefitSettings, GITHUB_CLIENT_NAME);
+            serviceCollection.AddSingleton<IResponseCache>(new GitHubResponseCache(responseCacheFile))
+                             .AddRefitGeneratedClient<IGitHubDownloadClient>(RefitSettings, GITHUB_CLIENT_NAME);
 
             // Create GitHub client
             return serviceCollection.AddSingleton<IGitHubClient>(provider =>
