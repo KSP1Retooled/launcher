@@ -106,7 +106,6 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
                                      IGitHubClient githubClient,
                                      IGitHubDownloadClient downloadClient,
                                      ReleaseChannel channel,
-                                     string? token = null,
                                      ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                      ILogger? logger = null)
     {

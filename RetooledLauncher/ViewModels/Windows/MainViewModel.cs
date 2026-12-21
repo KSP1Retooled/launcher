@@ -40,7 +40,6 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly HttpClient http;
 
     private readonly LauncherSettings settings;
-    private readonly string? token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
     private readonly LauncherUpdater updater;
     private CancellationTokenSource? cancel;
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
@@ -59,7 +58,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
 
-        this.updater = new LauncherUpdater(this.token);
+        this.updater = new LauncherUpdater(null);
         this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
@@ -680,7 +679,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.githubClient, this.downloadClient, this.Channel, this.token, this.settings.PreferredMirror, this.Logger);
+    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.githubClient, this.downloadClient, this.Channel, this.settings.PreferredMirror, this.Logger);
 
     private void Inspect()
     {

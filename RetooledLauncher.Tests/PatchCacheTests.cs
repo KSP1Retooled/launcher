@@ -107,7 +107,7 @@ public sealed class PatchCacheTests : IDisposable
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
 
         PatchCache cache = new(client,
-                               MirroredReleaseSource.For(client, githubClient, downloadClient, LauncherInfo.DefaultChannel, "secret"), this.root);
+                               MirroredReleaseSource.For(client, githubClient, downloadClient, LauncherInfo.DefaultChannel), this.root);
 
         Release release = new("v1",
                               string.Empty,
