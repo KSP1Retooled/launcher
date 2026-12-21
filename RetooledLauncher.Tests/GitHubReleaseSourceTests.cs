@@ -1,4 +1,5 @@
 ﻿using KSP.Retooled.Launcher.Common;
+using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;

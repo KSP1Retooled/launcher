@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Reflection;
 using JetBrains.Annotations;
+using KSP.Retooled.Launcher.Releases;
 
 namespace KSP.Retooled.Launcher.Utils;
 

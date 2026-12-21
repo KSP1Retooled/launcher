@@ -3,8 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using JetBrains.Annotations;
 using KSP.Retooled.Launcher.Common.Extensions;
+using KSP.Retooled.Launcher.Converters;
+using KSP.Retooled.Launcher.Utils;
 
-namespace KSP.Retooled.Launcher.Utils;
+namespace KSP.Retooled.Launcher.Releases;
 
 /// <summary>
 /// Release channel flags
