@@ -21,6 +21,8 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     /// </summary>
     private IApiConnection ApiConnection { get; } = new ApiConnection(client.Connection);
 
+    private IOctokitDownloadClient DownloadClient { get; } = downloadClient;
+
     /// <summary>
     /// Release channel to fetch from
     /// </summary>
@@ -58,7 +60,10 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     /// <inheritdoc />
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        yield break;
+        Task<HttpRequestMessage> requestTask = this.Channel.ID is not null
+                                                   ? this.DownloadClient.DownloadAssetAsync(this.Channel.ID.Value, asset.ID)
+                                                   : this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
+        yield return requestTask.GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -86,6 +91,4 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
 
         return releases;
     }
-
-
 }

@@ -9,6 +9,8 @@ namespace KSP.Retooled.Launcher.Releases.Octokit;
 [PublicAPI]
 public interface IOctokitDownloadClient
 {
+    // TODO csavard: change these two to return a Task<Stream>
+
     /// <summary>
     /// Downloads an asset from GitHub
     /// </summary>
@@ -18,7 +20,7 @@ public interface IOctokitDownloadClient
     /// <param name="token">Cancellation token</param>
     /// <returns>A stream which downloads the asset from GitHub</returns>
     [Get("/repos/{owner}/{name}/releases/assets/{assetID}"), Headers("Accept: application/octet-stream")]
-    Task<Stream> DownloadAssetAsync(string owner, string name, long assetID, CancellationToken token = default);
+    Task<HttpRequestMessage> DownloadAssetAsync(string owner, string name, long assetID, CancellationToken token = default);
 
     /// <summary>
     /// Downloads an asset from GitHub
@@ -28,5 +30,5 @@ public interface IOctokitDownloadClient
     /// <param name="token">Cancellation token</param>
     /// <returns>A stream which downloads the asset from GitHub</returns>
     [Get("/repositories/{repoID}/releases/assets/{assetID}"), Headers("Accept: application/octet-stream")]
-    Task<Stream> DownloadAssetAsync(long repoID, long assetID, CancellationToken token = default);
+    Task<HttpRequestMessage> DownloadAssetAsync(long repoID, long assetID, CancellationToken token = default);
 }

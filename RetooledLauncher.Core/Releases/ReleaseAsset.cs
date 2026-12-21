@@ -5,7 +5,11 @@
 /// </summary>
 public sealed record ReleaseAsset(string Name, long Size, string DownloadUrl, string ApiUrl, string? Sha256, long ID = 0L)
 {
-    public string? Sha256 { get; init; } = GetSha256(Sha256);
+    public string? Sha256
+    {
+        get;
+        init => field = GetSha256(value);
+    } = GetSha256(Sha256);
 
     /// <summary>
     /// Extracts the SHA256 from the digest field
