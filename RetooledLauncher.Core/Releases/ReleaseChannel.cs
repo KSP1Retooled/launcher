@@ -32,10 +32,9 @@ public enum ChannelFlags : byte
 /// <param name="Owner">Repository owner, unused for local channels</param>
 /// <param name="Name">Channel name</param>
 /// <param name="Flags">Channel flags</param>
-/// <param name="ID">Repository ID, either the GitHub or GitCode repo ID, optional</param>
 /// <param name="Mirror">The mirroring channel, optional</param>
 [PublicAPI, JsonConverter(typeof(ReleaseChannelJsonConverter))]
-public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, long? ID = null, ReleaseChannel? Mirror = null)
+public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flags = ChannelFlags.NONE, ReleaseChannel? Mirror = null)
 {
     /// <summary>
     /// Debug channel name suffix
@@ -163,13 +162,12 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
         if (this.IsLocal) return other.IsLocal && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase);
         return this.Owner.Equals(other.Owner, StringComparison.OrdinalIgnoreCase)
             && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase)
-            && this.Flags == other.Flags
-            && this.ID == other.ID;
+            && this.Flags == other.Flags;
     }
 
     /// <inheritdoc />
     public override int GetHashCode() => !this.IsLocal
-                                             ? HashCode.Combine(this.Owner.ToLowerOrdinal(), this.Name.ToLowerOrdinal(), this.Flags, this.ID)
+                                             ? HashCode.Combine(this.Owner.ToLowerOrdinal(), this.Name.ToLowerOrdinal(), this.Flags)
                                              : this.Name.ToLowerOrdinal().GetHashCode();
 
     /// <summary>

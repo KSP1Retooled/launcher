@@ -21,7 +21,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
     /// </summary>
     [JsonSerializable(typeof(Dictionary<string, Entry>))]
     [JsonSourceGenerationOptions(WriteIndented = true)]
-    private sealed partial class Context : JsonSerializerContext;
+    private sealed partial class GitHubResponseCacheContext : JsonSerializerContext;
 
     /// <summary>
     /// Serialized cache entry
@@ -132,7 +132,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
 
             await using (FileStream writeStream = temp.Create())
             {
-                await JsonSerializer.SerializeAsync(writeStream, this.cache, Context.Default.DictionaryStringEntry).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(writeStream, this.cache, GitHubResponseCacheContext.Default.DictionaryStringEntry).ConfigureAwait(false);
             }
 
             temp.MoveTo(this.file.FullName, true);
@@ -165,7 +165,7 @@ internal sealed partial class GitHubResponseCache : IResponseCache
         try
         {
             using FileStream readStream = file.OpenRead();
-            cache = JsonSerializer.Deserialize<Dictionary<string, Entry>>(readStream, Context.Default.DictionaryStringEntry);
+            cache = JsonSerializer.Deserialize<Dictionary<string, Entry>>(readStream, GitHubResponseCacheContext.Default.DictionaryStringEntry);
             return cache is not null;
         }
         catch

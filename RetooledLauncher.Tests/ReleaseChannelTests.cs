@@ -107,7 +107,6 @@ public sealed class ReleaseChannelTests
         (new ReleaseChannel(string.Empty, "repo", Flags: ChannelFlags.LOCAL), new ReleaseChannel(string.Empty, "other", Flags: ChannelFlags.LOCAL), false),
         (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.LOCAL), new ReleaseChannel(string.Empty, "repo", Flags: ChannelFlags.LOCAL), true),
         (new ReleaseChannel(string.Empty, "repo", Flags: ChannelFlags.LOCAL), new ReleaseChannel("owner", "repo", Flags: ChannelFlags.LOCAL), true),
-        (new ReleaseChannel("owner", "repo"), new ReleaseChannel("owner", "repo", ID: 100L), false),
         (new ReleaseChannel("owner", "repo"), new ReleaseChannel("owner", "repo", Mirror: new ReleaseChannel("other", "mirror")), true)
     ];
 
@@ -183,8 +182,7 @@ public sealed class ReleaseChannelTests
         (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.DEBUG), $"owner/repo{ReleaseChannel.DEBUG_SUFFIX}"),
         (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.LOCAL), "repo"),
         (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.NOT_VERSIONED), "owner/repo"),
-        (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.BUILTIN), "owner/repo"),
-        (new ReleaseChannel("owner", "repo", ID: 200L), "owner/repo"),
+        (new ReleaseChannel("owner", "repo", Flags: ChannelFlags.BUILTIN), "owner/repo")
     ];
 
     [Theory]

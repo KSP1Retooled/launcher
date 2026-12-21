@@ -17,7 +17,7 @@ namespace KSP.Retooled.Launcher.Tests;
 
 public sealed class MirrorTests
 {
-    private static readonly string GitHubList = $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases?per_page=100";
+    private static readonly string GitHubList = $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases?per_page=100";
     private const string GITCODE_LIST =
         "https://api.gitcode.com/api/v5/repos/ksp1retooled/retooled/releases?per_page=100&page=1";
 
@@ -189,7 +189,7 @@ public sealed class MirrorTests
 
         Assert.Equal([
                          "https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                         $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases/assets/{asset.ID}"
+                         $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{asset.ID}"
                      ],
                      source.AssetRequests(release, asset).Select(r => r.RequestUri!.ToString()));
     }

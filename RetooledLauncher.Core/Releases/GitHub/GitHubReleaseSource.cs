@@ -43,9 +43,7 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
         try
         {
             // Mostly copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Clients/ReleasesClient.cs
-            Uri endpoint = this.Channel.ID is not null
-                               ? ApiUrls.Releases(this.Channel.ID.Value)
-                               : ApiUrls.Releases(this.Channel.Owner, this.Channel.Name);
+            Uri endpoint = ApiUrls.Releases(this.Channel.Owner, this.Channel.Name);
             githubReleases = await this.ApiConnection.GetAll<GitHubRelease>(endpoint, null, AcceptHeaders.StableVersion, Options).ConfigureAwait(false);
         }
         catch (RateLimitExceededException e)
@@ -63,9 +61,7 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
     /// <inheritdoc />
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        Task<HttpRequestMessage> requestTask = this.Channel.ID is not null
-                                                   ? this.DownloadClient.DownloadAssetAsync(this.Channel.ID.Value, asset.ID)
-                                                   : this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
+        Task<HttpRequestMessage> requestTask = this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
 
         // TODO csavard: rework the entire download pipeline so that we don't need to do this
         HttpRequestMessage request = requestTask.GetAwaiter().GetResult();

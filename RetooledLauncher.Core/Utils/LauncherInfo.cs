@@ -37,37 +37,35 @@ public static class LauncherInfo
     /// <summary>
     /// The GitCode (gitcode.com) copy of <see cref="DefaultChannel"/>, for when GitHub cannot be reached.
     /// </summary>
-    public static ReleaseChannel DefaultChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 8414095L);
+    public static ReleaseChannel DefaultChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN);
 
     /// <summary>
     /// Where releases come from until the release repository is settled; overridable in settings.
     /// </summary>
-    public static ReleaseChannel DefaultChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, ID: 1422958612L, Mirror: DefaultChannelMirror);
+    public static ReleaseChannel DefaultChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN, Mirror: DefaultChannelMirror);
 
     /// <summary>
     /// The mirror default repository's releases with their debug patches; always offered.
     /// </summary>
-    public static ReleaseChannel DebugChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 8414095L);
+    public static ReleaseChannel DebugChannelMirror { get; } = new(GITCODE_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG);
 
     /// <summary>
     /// The default repository's releases with their debug patches; always offered.
     /// </summary>
-    public static ReleaseChannel DebugChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, ID: 1422958612L, Mirror: DebugChannelMirror);
+    public static ReleaseChannel DebugChannel { get; } = new(GITHUB_ORGANIZATION, DEFAULT_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG, Mirror: DebugChannelMirror);
 
     /// <summary>
     /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>); always
     /// offered.
     /// A release's patches are replaced in place when its pull request is built again.
     /// </summary>
-    public static ReleaseChannel ExperimentalChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.NOT_VERSIONED, ID: 1464911844L);
+    public static ReleaseChannel ExperimentalChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.NOT_VERSIONED);
 
     /// <summary>
     /// Builds of pull requests for players to try, one release per pull request (<c>pr-&lt;number&gt;</c>), always offered.
     /// A release's patches are replaced in place when its pull request is built again. Debug version of this channel.
     /// </summary>
-    public static ReleaseChannel ExperimentalDebugChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO,
-                                                                         Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG | ChannelFlags.NOT_VERSIONED,
-                                                                         ID: 1464911844L);
+    public static ReleaseChannel ExperimentalDebugChannel { get; } = new(GITHUB_ORGANIZATION, EXPERIMENTAL_REPO, Flags: ChannelFlags.BUILTIN | ChannelFlags.DEBUG | ChannelFlags.NOT_VERSIONED);
 
     /// <summary>
     /// The channel of a patch installed from a local file; never a repository, which holds a '/'.
@@ -79,7 +77,7 @@ public static class LauncherInfo
     /// offered.
     /// A release's patches are replaced in place when its pull request is built again.
     /// </summary>
-    public static ReleaseChannel LauncherChannel { get; } = new(GITHUB_ORGANIZATION, LAUNCHER_REPO, ChannelFlags.BUILTIN, ID: 1446174886L);
+    public static ReleaseChannel LauncherChannel { get; } = new(GITHUB_ORGANIZATION, LAUNCHER_REPO, ChannelFlags.BUILTIN);
 
     /// <summary>
     /// Retooled builtin channels
