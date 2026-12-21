@@ -40,7 +40,7 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
     /// <summary>
     /// Debug channel name suffix
     /// </summary>
-    private const string DEBUG_SUFFIX = "#debug";
+    internal const string DEBUG_SUFFIX = "#debug";
 
     /// <summary>
     /// Empty, default release channel
@@ -87,8 +87,14 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
     /// <param name="value">Channel value to parse</param>
     /// <param name="channel">The parsed channel, if any</param>
     /// <returns><see langword="true"/> if the channel was parsed, otherwise <see langword="false"/></returns>
-    public static bool TryParse(string value, [NotNullWhen(true)] out ReleaseChannel? channel)
+    public static bool TryParse(string? value, [NotNullWhen(true)] out ReleaseChannel? channel)
     {
+        if (string.IsNullOrEmpty(value))
+        {
+            channel = null;
+            return false;
+        }
+
         if (value.Equals(LauncherInfo.LocalChannel.Name, StringComparison.OrdinalIgnoreCase))
         {
             channel = LauncherInfo.LocalChannel;
@@ -119,7 +125,7 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
 
         bool isDebug = false;
         ReadOnlySpan<char> nameSpan = value.AsSpan(splits[1]);
-        if (nameSpan.EndsWith(DEBUG_SUFFIX))
+        if (nameSpan.EndsWith(DEBUG_SUFFIX, StringComparison.OrdinalIgnoreCase))
         {
             isDebug  = true;
             nameSpan = nameSpan[..^DEBUG_SUFFIX.Length];
@@ -150,13 +156,21 @@ public sealed record ReleaseChannel(string Owner, string Name, ChannelFlags Flag
     }
 
     /// <inheritdoc />
-    public bool Equals(ReleaseChannel? other) => other is not null
-                                              && this.Owner.Equals(other.Owner, StringComparison.OrdinalIgnoreCase)
-                                              && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase)
-                                              && this.Flags == other.Flags;
+    public bool Equals(ReleaseChannel? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(this, other)) return true;
+        if (this.IsLocal) return other.IsLocal && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase);
+        return this.Owner.Equals(other.Owner, StringComparison.OrdinalIgnoreCase)
+            && this.Name.Equals(other.Name, StringComparison.OrdinalIgnoreCase)
+            && this.Flags == other.Flags
+            && this.ID == other.ID;
+    }
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(this.Owner.ToLowerOrdinal(), this.Name.ToLowerOrdinal(), (int)this.Flags);
+    public override int GetHashCode() => !this.IsLocal
+                                             ? HashCode.Combine(this.Owner.ToLowerOrdinal(), this.Name.ToLowerOrdinal(), this.Flags, this.ID)
+                                             : this.Name.ToLowerOrdinal().GetHashCode();
 
     /// <summary>
     /// The string representation of this channel

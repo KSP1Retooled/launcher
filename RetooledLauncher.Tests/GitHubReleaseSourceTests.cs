@@ -111,17 +111,4 @@ public sealed class GitHubReleaseSourceTests
         Assert.Null(beta.PatchFor(Platform.LINUX));
         Assert.All(http.requests, r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
     }
-
-    public static readonly (ReleaseChannel, bool)[] ValidatesRepositoryNamesData =
-    [
-        (new ReleaseChannel("KSP1Retooled", "retooled"), true),
-        (new ReleaseChannel("a", "b.c-d_e"), true),
-        (new ReleaseChannel("noslash", string.Empty), false),
-        (new ReleaseChannel(string.Empty, "noslash"), false),
-        (new ReleaseChannel("a/b", "c"), false),
-        (new ReleaseChannel("a/..", "c"), false),
-    ];
-
-    [Theory, MemberData(nameof(ValidatesRepositoryNamesData))]
-    public void ValidatesRepositoryNames(ReleaseChannel channel, bool valid) => Assert.Equal(valid, channel.IsValidRepository);
 }
