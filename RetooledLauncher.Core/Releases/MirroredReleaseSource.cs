@@ -1,7 +1,6 @@
 using System.Text.Json;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases.GitCode;
-using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Releases.Octokit;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;

@@ -74,11 +74,13 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     /// </summary>
     /// <param name="octokitReleases">Releases to convert</param>
     /// <returns>A new list containing the converted releases</returns>
-    private static IReadOnlyList<Release> ConvertToLauncherRelease(IReadOnlyList<OctokitRelease> octokitReleases)
+    private IReadOnlyList<Release> ConvertToLauncherRelease(IReadOnlyList<OctokitRelease> octokitReleases)
     {
         List<Release> releases = new(octokitReleases.Count);
         foreach (OctokitRelease octokitRelease in octokitReleases)
         {
+            if (octokitRelease.Draft) continue;
+
             ReleaseAsset[] assets = octokitRelease.Assets is not null
                                         ? [..octokitRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, a.Digest, a.Id))]
                                         : [];
@@ -88,7 +90,10 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
                                   octokitRelease.PublishedAt ?? octokitRelease.CreatedAt,
                                   octokitRelease.Body ?? string.Empty,
                                   octokitRelease.HtmlUrl!,
-                                  assets);
+                                  assets)
+            {
+                Channel = this.Channel
+            };
             releases.Add(release);
         }
 

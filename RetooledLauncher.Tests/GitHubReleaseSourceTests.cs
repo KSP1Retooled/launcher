@@ -1,10 +1,13 @@
 ﻿using KSP.Retooled.Launcher.Common;
-using KSP.Retooled.Launcher.Common.Exceptions;
-using KSP.Retooled.Launcher.Releases;
-using KSP.Retooled.Launcher.Releases.GitHub;
+using KSP.Retooled.Launcher.Releases.Octokit;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
+using Octokit;
+using Octokit.Internal;
+using Refit;
 using Xunit;
+using Release = KSP.Retooled.Launcher.Releases.Release;
+using ReleaseAsset = KSP.Retooled.Launcher.Releases.ReleaseAsset;
 
 namespace KSP.Retooled.Launcher.Tests;
 
@@ -14,6 +17,17 @@ public sealed class GitHubReleaseSourceTests
     private const string PAGE2 = "https://api.github.com/repos/o/r/releases?per_page=100&page=2";
     private static readonly ReleaseChannel TestChannel = new("o", "r");
     private static readonly ReleaseChannel TestDebugChannel = TestChannel with { Flags = ChannelFlags.DEBUG };
+
+    private (IGitHubClient, IOctokitDownloadClient) FromHttp(FakeHttp http)
+    {
+        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
+        IGitHubClient gitHubClient = new GitHubClient(connection);
+
+        IOctokitDownloadClient downloadClient = RestService.ForGenerated<IOctokitDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+
+        return (gitHubClient, downloadClient);
+    }
 
     public static readonly (ReleaseChannel, string)[] AChannelPicksItsOwnPatchFromItsRepositoryData =
     [
@@ -34,7 +48,8 @@ public sealed class GitHubReleaseSourceTests
                       ] } ]
                   """);
 
-        Release release = Assert.Single(await new GitHubReleaseSource(new HttpClient(http), channel).GetReleasesAsync(TestContext.Current.CancellationToken));
+        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        Release release = Assert.Single(await new OctokitReleaseSource(gitHubClient, downloadClient, channel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(channel, release.Channel);
         Assert.Equal(expected, release.PatchFor(Platform.WINDOWS)?.Name);
@@ -81,7 +96,8 @@ public sealed class GitHubReleaseSourceTests
         http.Json(PAGE2,
                   """[ { "tag_name": "v1.0.0", "prerelease": false, "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": [] } ]""");
 
-        IReadOnlyList<Release> releases = await new GitHubReleaseSource(new HttpClient(http), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
+        (IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        IReadOnlyList<Release> releases = await new OctokitReleaseSource(gitHubClient, downloadClient, TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1.1.0-beta.1", "v1.0.0"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal(TestChannel, r.Channel));
@@ -95,14 +111,16 @@ public sealed class GitHubReleaseSourceTests
         Assert.All(http.requests, r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
     }
 
-    [Fact]
-    public async Task ExplainsAMissingRepository()
-    {
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => new GitHubReleaseSource(new HttpClient(new FakeHttp()), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken));
+    public static readonly (ReleaseChannel, bool)[] ValidatesRepositoryNamesData =
+    [
+        (new ReleaseChannel("KSP1Retooled", "retooled"), true),
+        (new ReleaseChannel("a", "b.c-d_e"), true),
+        (new ReleaseChannel("noslash", string.Empty), false),
+        (new ReleaseChannel(string.Empty, "noslash"), false),
+        (new ReleaseChannel("a/b", "c"), false),
+        (new ReleaseChannel("a/..", "c"), false),
+    ];
 
-        Assert.Contains("GITHUB_TOKEN", error.Message);
-    }
-
-    [Theory, InlineData("KSP1Retooled/retooled", true), InlineData("a/b.c-d_e", true), InlineData("noslash", false), InlineData("a/b/c", false), InlineData("a/../b", false)]
-    public void ValidatesRepositoryNames(string repository, bool valid) => Assert.Equal(valid, GitHubReleaseSource.IsValidRepository(repository));
+    [Theory, MemberData(nameof(ValidatesRepositoryNamesData))]
+    public void ValidatesRepositoryNames(ReleaseChannel channel, bool valid) => Assert.Equal(valid, channel.IsValidRepository);
 }
