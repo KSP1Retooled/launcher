@@ -100,8 +100,7 @@ public sealed class PatchCacheTests : IDisposable
         http.routes[$"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases/assets/{"v1".GetHashCode()}"] =
             () => throw new HttpRequestException("connection reset");
 
-        http.Bytes("https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                   bytes);
+        http.Bytes("https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch", bytes);
 
         HttpClient client = new(http);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
@@ -118,8 +117,8 @@ public sealed class PatchCacheTests : IDisposable
                               [
                                   new ReleaseAsset("retooled-linux.rtpatch",
                                                    bytes.Length,
-                                                   $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases/assets/{"v1".GetHashCode()}",
                                                    "https://github.com/KSP1Retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
+                                                   $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases/assets/{"v1".GetHashCode()}",
                                                    Convert.ToHexStringLower(SHA256.HashData(bytes)))
                               ]) { Channel = LauncherInfo.DefaultChannel };
 

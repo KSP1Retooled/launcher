@@ -9,7 +9,7 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 /// </summary>
 /// <param name="client">GitHub client</param>
 /// <param name="channel">Release channel</param>
-public class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadClient downloadClient, ReleaseChannel channel) : IReleaseSource
+public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadClient downloadClient, ReleaseChannel channel) : IReleaseSource
 {
     /// <summary>
     /// Default API options
@@ -21,6 +21,9 @@ public class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadClient dow
     /// </summary>
     private IApiConnection ApiConnection { get; } = new ApiConnection(client.Connection);
 
+    /// <summary>
+    /// Download client
+    /// </summary>
     private IGitHubDownloadClient DownloadClient { get; } = downloadClient;
 
     /// <summary>
@@ -64,6 +67,7 @@ public class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadClient dow
                                                    ? this.DownloadClient.DownloadAssetAsync(this.Channel.ID.Value, asset.ID)
                                                    : this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
 
+        // TODO csavard: rework the entire download pipeline so that we don't need to do this
         HttpRequestMessage request = requestTask.GetAwaiter().GetResult();
         request.RequestUri = new Uri(this.ApiConnection.Connection.BaseAddress, request.RequestUri!);
         yield return request;

@@ -6,11 +6,10 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 /// <summary>
 /// GitHub download client interface
 /// </summary>
+/// TODO csavard: change these two to return a Task{Stream}
 [PublicAPI]
 public interface IGitHubDownloadClient
 {
-    // TODO csavard: change these two to return a Task<Stream>
-
     /// <summary>
     /// Downloads an asset from GitHub
     /// </summary>

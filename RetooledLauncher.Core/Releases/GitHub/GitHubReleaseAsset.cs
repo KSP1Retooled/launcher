@@ -7,9 +7,10 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// This is mostly entire copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/ReleaseAsset.cs
+/// We can't just inherit the original class as it breaks Octokit's JSON deserialization
 /// </summary>
 [PublicAPI, DebuggerDisplay("{DebuggerDisplay,nq}")]
-public class GitHubReleaseAsset
+public sealed class GitHubReleaseAsset
 {
     public GitHubReleaseAsset() { }
 
@@ -36,9 +37,6 @@ public class GitHubReleaseAsset
 
     public long Id { get; private set; }
 
-    /// <summary>
-    /// GraphQL Node Id
-    /// </summary>
     public string? NodeId { get; private set; }
 
     public string? Name { get; private set; }
@@ -61,6 +59,7 @@ public class GitHubReleaseAsset
 
     public Author? Uploader { get; private set; }
 
+    // Added - missing from Octokit model
     public string? Digest { get; private set; }
 
     internal string DebuggerDisplay => string.Format(CultureInfo.InvariantCulture, "Name: {0} CreatedAt: {1}", this.Name, this.CreatedAt);

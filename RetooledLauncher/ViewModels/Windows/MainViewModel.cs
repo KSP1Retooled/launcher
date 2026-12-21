@@ -58,7 +58,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
 
-        this.updater = new LauncherUpdater(null);
+        this.updater = new LauncherUpdater();
         this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;

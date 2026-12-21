@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using JetBrains.Annotations;
 using Octokit;
@@ -8,9 +7,10 @@ namespace KSP.Retooled.Launcher.Releases.GitHub;
 
 /// <summary>
 /// This is mostly entirely copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/Release.cs
+/// We can't just inherit the original class as it breaks Octokit's JSON deserialization
 /// </summary>
 [PublicAPI, DebuggerDisplay("{DebuggerDisplay,nq}")]
-public class GitHubRelease
+public sealed class GitHubRelease
 {
     public GitHubRelease() { }
 
@@ -38,12 +38,6 @@ public class GitHubRelease
         this.Assets = assets;
     }
 
-    [SuppressMessage("Microsoft.Design", "CA1054:UriParametersShouldNotBeStrings", MessageId = "0#")]
-    public GitHubRelease(string uploadUrl)
-    {
-        this.UploadUrl = uploadUrl;
-    }
-
     public string? Url { get; private set; }
 
     public string? HtmlUrl { get; private set; }
@@ -54,9 +48,6 @@ public class GitHubRelease
 
     public long Id { get; private set; }
 
-    /// <summary>
-    /// GraphQL Node Id
-    /// </summary>
     public string? NodeId { get; private set; }
 
     public string? TagName { get; private set; }
@@ -81,6 +72,7 @@ public class GitHubRelease
 
     public string? ZipballUrl { get; private set; }
 
+    // Replaced - points to our own asset model
     public IReadOnlyList<GitHubReleaseAsset>? Assets { get; private set; }
 
     internal string DebuggerDisplay => string.Format(CultureInfo.InvariantCulture, "Name: {0} PublishedAt: {1}", this.Name, this.PublishedAt);

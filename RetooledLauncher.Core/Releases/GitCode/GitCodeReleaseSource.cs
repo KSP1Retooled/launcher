@@ -78,7 +78,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
     {
         HttpRequestMessage request = new(HttpMethod.Get, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("KSPRetooledLauncher", LauncherInfo.Version));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
         return request;
     }
 
