@@ -44,9 +44,9 @@ public sealed class PatchCacheTests : IDisposable
                                                                                                         tag.GetHashCode())
                                                                                    ]);
 
-    private (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
+    private static (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
     {
-        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
         IGitHubClient githubClient = new GitHubClient(connection);
 

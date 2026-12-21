@@ -39,11 +39,11 @@ public sealed class MirrorTests
         OutputSink = Console.WriteLine
     }));
 
-    private (HttpClient, IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
+    private static (HttpClient, IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
     {
         HttpClient client = new(http);
 
-        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
         IGitHubClient githubClient = new GitHubClient(connection);
 

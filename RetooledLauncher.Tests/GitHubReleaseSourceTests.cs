@@ -19,9 +19,9 @@ public sealed class GitHubReleaseSourceTests
     private static readonly ReleaseChannel TestChannel = new("o", "r");
     private static readonly ReleaseChannel TestDebugChannel = TestChannel with { Flags = ChannelFlags.DEBUG };
 
-    private (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
+    private static (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
     {
-        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
         IGitHubClient githubClient = new GitHubClient(connection);
 
@@ -109,6 +109,6 @@ public sealed class GitHubReleaseSourceTests
         Assert.Equal("abcdef", asset.Sha256);
         Assert.Same(asset, beta.PatchFor(Platform.WINDOWS));
         Assert.Null(beta.PatchFor(Platform.LINUX));
-        Assert.All(http.requests, r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
+        Assert.All(http.requests, r => Assert.Contains(LauncherInfo.USER_AGENT, r.Headers.UserAgent.ToString()));
     }
 }
