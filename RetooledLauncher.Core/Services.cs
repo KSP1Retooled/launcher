@@ -17,11 +17,6 @@ namespace KSP.Retooled.Launcher;
 public static class Services
 {
     /// <summary>
-    /// Launcher UserAgent header value
-    /// </summary>
-    private const string USER_AGENT = "KSPRetooledLauncher";
-
-    /// <summary>
     /// General Refit settings
     /// </summary>
     private static readonly RefitSettings RefitSettings = new()
@@ -49,8 +44,9 @@ public static class Services
             const string GITHUB_CLIENT_NAME = "GitHub";
             serviceCollection.AddHttpClient(GITHUB_CLIENT_NAME, client =>
             {
+                client.BaseAddress = new Uri("https://api.github.com");
                 client.Timeout = TimeSpan.FromMinutes(30);
-                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(USER_AGENT, LauncherInfo.Version));
+                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
                 client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });
@@ -68,7 +64,7 @@ public static class Services
                 IHttpClient client = new HttpClientAdapter(() => handlerFactory.CreateHandler(GITHUB_CLIENT_NAME));
 
                 // Create GitHub client
-                ProductHeaderValue header = new(USER_AGENT, LauncherInfo.Version);
+                ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
                 IConnection connection = new Connection(header, client);
                 return new GitHubClient(connection)
                 {

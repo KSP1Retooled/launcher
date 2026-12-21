@@ -4,9 +4,15 @@ using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitHub;
+using KSP.Retooled.Launcher.Releases.Octokit;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
+using Octokit;
+using Octokit.Internal;
+using Refit;
 using Xunit;
+using Release = KSP.Retooled.Launcher.Releases.Release;
+using ReleaseAsset = KSP.Retooled.Launcher.Releases.ReleaseAsset;
 
 namespace KSP.Retooled.Launcher.Tests;
 
@@ -101,8 +107,13 @@ public sealed class PatchCacheTests : IDisposable
                    bytes);
 
         HttpClient client = new(http);
+        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
+        IGitHubClient gitHubClient = new GitHubClient(connection);
+        IOctokitDownloadClient downloadClient = RestService.ForGenerated<IOctokitDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+
         PatchCache cache = new(client,
-                               MirroredReleaseSource.For(client, LauncherInfo.DefaultChannel, "secret"), this.root);
+                               MirroredReleaseSource.For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel, "secret"), this.root);
 
         Release release = new("v1",
                               string.Empty,

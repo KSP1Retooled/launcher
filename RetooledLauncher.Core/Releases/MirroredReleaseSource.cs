@@ -2,10 +2,12 @@ using System.Text.Json;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitHub;
+using KSP.Retooled.Launcher.Releases.Octokit;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Octokit;
 
 namespace KSP.Retooled.Launcher.Releases;
 
@@ -14,7 +16,7 @@ namespace KSP.Retooled.Launcher.Releases;
 /// preferred host, and from the other if that fails; a patch is downloaded from the preferred host, falling back to
 /// the other's copy of the same release. The asset's size and digest are checked either way.
 /// </summary>
-public sealed class MirroredReleaseSource(GitHubReleaseSource github,
+public sealed class MirroredReleaseSource(OctokitReleaseSource github,
                                           GitCodeReleaseSource gitcode,
                                           ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                           ILogger? logger = null) : IReleaseSource
@@ -34,7 +36,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
 
     private string SecondName => this.GitCodeFirst ? this.GitHubName : this.GitCodeName;
 
-    private string GitHubName => $"github.com/{github.Repository}";
+    private string GitHubName => $"github.com/{github.Channel.Repository}";
 
     private string GitCodeName => $"gitcode.com/{gitcode.Repository}";
 
@@ -74,9 +76,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
         bool fromGitCode = GitCodeReleaseSource.IsGitCodeAsset(asset);
-        IEnumerable<HttpRequestMessage> onGitHub = fromGitCode
-                                                       ? Copy(github, github.DownloadUrl(release.Tag, asset.Name))
-                                                       : github.AssetRequests(release, asset);
+        IEnumerable<HttpRequestMessage> onGitHub = github.AssetRequests(release, asset);
 
         IEnumerable<HttpRequestMessage> onGitCode = fromGitCode
                                                         ? gitcode.AssetRequests(release, asset)
@@ -104,13 +104,14 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     /// GitHub alone.
     /// </summary>
     public static IReleaseSource For(HttpClient http,
+                                     IGitHubClient gitHubClient,
+                                     IOctokitDownloadClient downloadClient,
                                      ReleaseChannel channel,
                                      string? token = null,
                                      ReleaseMirror preferred = ReleaseMirror.GITHUB,
-                                     ILogger? logger = null,
-                                     GitHubMetadataCache? cache = null)
+                                     ILogger? logger = null)
     {
-        GitHubReleaseSource github = new(http, channel, token, cache);
+        OctokitReleaseSource github = new(gitHubClient, downloadClient, channel);
         return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
                                                new GitCodeReleaseSource(http, channel),

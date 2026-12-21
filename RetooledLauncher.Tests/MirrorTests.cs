@@ -1,18 +1,23 @@
 ﻿using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitCode;
-using KSP.Retooled.Launcher.Releases.GitHub;
+using KSP.Retooled.Launcher.Releases.Octokit;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.Logging.Testing;
+using Octokit;
+using Octokit.Internal;
+using Refit;
 using Xunit;
+using Release = KSP.Retooled.Launcher.Releases.Release;
+using ReleaseAsset = KSP.Retooled.Launcher.Releases.ReleaseAsset;
 
 namespace KSP.Retooled.Launcher.Tests;
 
 public sealed class MirrorTests
 {
-    private const string GITHUB_LIST = "https://api.github.com/repos/KSP1Retooled/retooled/releases?per_page=100";
+    private static readonly string GitHubList = $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases?per_page=100";
     private const string GITCODE_LIST =
         "https://api.gitcode.com/api/v5/repos/ksp1retooled/retooled/releases?per_page=100&page=1";
 
@@ -34,6 +39,19 @@ public sealed class MirrorTests
         OutputSink = Console.WriteLine
     }));
 
+    private (HttpClient, IGitHubClient, IOctokitDownloadClient) FromHttp(FakeHttp http)
+    {
+        HttpClient client = new(http);
+
+        ProductHeaderValue header = new("KSPRetooledLauncher", LauncherInfo.Version);
+        IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
+        IGitHubClient gitHubClient = new GitHubClient(connection);
+
+        IOctokitDownloadClient downloadClient = RestService.ForGenerated<IOctokitDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+
+        return (client, gitHubClient, downloadClient);
+    }
+
     public static readonly (ReleaseChannel, ReleaseChannel?)[] OnlyTheDefaultChannelHasAMirrorData =
     [
         (LauncherInfo.DefaultChannel, LauncherInfo.DefaultChannelMirror),
@@ -47,9 +65,10 @@ public sealed class MirrorTests
     [Fact]
     public void AChannelWithoutAMirrorIsListedFromGitHubAlone()
     {
-        HttpClient client = new(new FakeHttp());
-        Assert.IsType<GitHubReleaseSource>(MirroredReleaseSource.For(client, TestChannel));
-        Assert.IsType<MirroredReleaseSource>(MirroredReleaseSource.For(client, LauncherInfo.DebugChannel));
+        FakeHttp http = new();
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        Assert.IsType<OctokitReleaseSource>(MirroredReleaseSource.For(client, gitHubClient, downloadClient, TestChannel));
+        Assert.IsType<MirroredReleaseSource>(MirroredReleaseSource.For(client, gitHubClient, downloadClient, LauncherInfo.DebugChannel));
     }
 
     [Fact]
@@ -73,11 +92,12 @@ public sealed class MirrorTests
     public async Task ListsFromGitHubWhenItAnswers()
     {
         FakeHttp http = new();
-        http.Json(GITHUB_LIST, """[ { "tag_name": "v1", "assets": [] } ]""");
+        http.Json(GitHubList, """[ { "tag_name": "v1", "assets": [] } ]""");
         http.Json(GITCODE_LIST, GITCODE_JSON);
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(new HttpClient(http), LauncherInfo.DefaultChannel)
+                                               .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel)
                                                .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1"], releases.Select(r => r.Tag));
@@ -88,11 +108,12 @@ public sealed class MirrorTests
     public async Task ListsFromTheMirrorWhenGitHubFails()
     {
         FakeHttp http = new();
-        http.routes[GITHUB_LIST] = () => throw new HttpRequestException("no route to host");
+        http.routes[GitHubList] = () => throw new HttpRequestException("no route to host");
         http.Json(GITCODE_LIST, GITCODE_JSON);
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(new HttpClient(http), LauncherInfo.DefaultChannel, logger: this.logger)
+                                               .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel, logger: this.logger)
                                                .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
@@ -106,11 +127,12 @@ public sealed class MirrorTests
     public async Task ReportsBothFailures()
     {
         FakeHttp http = new();
-        http.routes[GITHUB_LIST] = () => throw new HttpRequestException("no route to host");
+        http.routes[GitHubList] = () => throw new HttpRequestException("no route to host");
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         LauncherException error = await Assert.ThrowsAsync<LauncherException>(() =>
                                                                                   MirroredReleaseSource
-                                                                                     .For(new HttpClient(http), LauncherInfo.DefaultChannel)
+                                                                                     .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel)
                                                                                      .GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Contains("no route to host", error.Message);
@@ -121,11 +143,12 @@ public sealed class MirrorTests
     public async Task PreferringGitCodeListsFromItFirst()
     {
         FakeHttp http = new();
-        http.Json(GITHUB_LIST, """[ { "tag_name": "v1", "assets": [] } ]""");
+        http.Json(GitHubList, """[ { "tag_name": "v1", "assets": [] } ]""");
         http.Json(GITCODE_LIST, GITCODE_JSON);
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(new HttpClient(http), LauncherInfo.DefaultChannel, preferred: ReleaseMirror.GITCODE)
+                                               .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel, preferred: ReleaseMirror.GITCODE)
                                                .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
@@ -136,10 +159,11 @@ public sealed class MirrorTests
     public async Task PreferringGitCodeFallsBackToGitHub()
     {
         FakeHttp http = new();
-        http.Json(GITHUB_LIST, """[ { "tag_name": "v1", "assets": [] } ]""");
+        http.Json(GitHubList, """[ { "tag_name": "v1", "assets": [] } ]""");
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(new HttpClient(http), LauncherInfo.DefaultChannel, preferred: ReleaseMirror.GITCODE)
+                                               .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel, preferred: ReleaseMirror.GITCODE)
                                                .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1"], releases.Select(r => r.Tag));
@@ -148,7 +172,9 @@ public sealed class MirrorTests
     [Fact]
     public void AGitCodeAssetFallsBackToGitHubsCopy()
     {
-        IReleaseSource source = MirroredReleaseSource.For(new HttpClient(new FakeHttp()),
+        FakeHttp http = new();
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
+        IReleaseSource source = MirroredReleaseSource.For(client, gitHubClient, downloadClient,
                                                           LauncherInfo.DefaultChannel,
                                                           preferred: ReleaseMirror.GITCODE);
 
@@ -156,13 +182,14 @@ public sealed class MirrorTests
                                  1,
                                  "https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
                                  "https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                                 null);
+                                 null,
+                                 123L);
 
         Release release = new("v1", string.Empty, false, default, string.Empty, string.Empty, [asset]);
 
         Assert.Equal([
                          "https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                         "https://github.com/KSP1Retooled/retooled/releases/download/v1/retooled-linux.rtpatch"
+                         $"https://api.github.com/repositories/{LauncherInfo.DefaultChannel.ID}/releases/assets/{asset.ID}"
                      ],
                      source.AssetRequests(release, asset).Select(r => r.RequestUri!.ToString()));
     }
@@ -172,7 +199,7 @@ public sealed class MirrorTests
     {
         using CancellationTokenSource cancel = new();
         FakeHttp http = new();
-        http.routes[GITHUB_LIST] = () =>
+        http.routes[GitHubList] = () =>
         {
             // ReSharper disable once AccessToDisposedClosure
             cancel.Cancel();
@@ -180,10 +207,11 @@ public sealed class MirrorTests
         };
 
         http.Json(GITCODE_LIST, GITCODE_JSON);
+        (HttpClient client, IGitHubClient gitHubClient, IOctokitDownloadClient downloadClient) = FromHttp(http);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                                                                     MirroredReleaseSource
-                                                                       .For(new HttpClient(http), LauncherInfo.DefaultChannel)
+                                                                       .For(client, gitHubClient, downloadClient, LauncherInfo.DefaultChannel)
                                                                        .GetReleasesAsync(cancel.Token));
 
         Assert.Single(http.requests);

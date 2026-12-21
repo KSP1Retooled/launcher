@@ -9,6 +9,10 @@ namespace KSP.Retooled.Launcher.Utils;
 public static class LauncherInfo
 {
     /// <summary>
+    /// Launcher UserAgent header value
+    /// </summary>
+    public const string USER_AGENT = "KSPRetooledLauncher";
+    /// <summary>
     /// Retooled GitHub organization name
     /// </summary>
     public const string GITHUB_ORGANIZATION = "KSP1Retooled";

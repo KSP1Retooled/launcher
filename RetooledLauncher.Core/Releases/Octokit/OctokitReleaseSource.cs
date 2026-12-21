@@ -26,7 +26,7 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
     /// <summary>
     /// Release channel to fetch from
     /// </summary>
-    private ReleaseChannel Channel { get; } = channel;
+    public ReleaseChannel Channel { get; } = channel;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
@@ -63,7 +63,10 @@ public class OctokitReleaseSource(IGitHubClient client, IOctokitDownloadClient d
         Task<HttpRequestMessage> requestTask = this.Channel.ID is not null
                                                    ? this.DownloadClient.DownloadAssetAsync(this.Channel.ID.Value, asset.ID)
                                                    : this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
-        yield return requestTask.GetAwaiter().GetResult();
+
+        HttpRequestMessage request = requestTask.GetAwaiter().GetResult();
+        request.RequestUri = new Uri(this.ApiConnection.Connection.BaseAddress, request.RequestUri!);
+        yield return request;
     }
 
     /// <summary>
