@@ -1,4 +1,5 @@
 ﻿using KSP.Retooled.Launcher.Common.Exceptions;
+using KSP.Retooled.Launcher.Releases.GitHub.Models;
 using Octokit;
 
 namespace KSP.Retooled.Launcher.Releases.GitHub;

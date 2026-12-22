@@ -3,7 +3,7 @@ using System.Globalization;
 using JetBrains.Annotations;
 using Octokit;
 
-namespace KSP.Retooled.Launcher.Releases.GitHub;
+namespace KSP.Retooled.Launcher.Releases.GitHub.Models;
 
 /// <summary>
 /// This is mostly entire copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/ReleaseAsset.cs
