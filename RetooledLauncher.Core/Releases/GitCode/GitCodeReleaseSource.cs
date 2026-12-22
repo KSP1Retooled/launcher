@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using KSP.Retooled.Launcher.Common.Exceptions;
-using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Utils;
 
 namespace KSP.Retooled.Launcher.Releases.GitCode;
@@ -14,7 +13,7 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 /// <param name="mirroredChannel">The GitHub release channel this GitCode release source is mirroring</param>
 public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirroredChannel) : IReleaseSource
 {
-    private const int MAX_PAGES = 10;
+    private const int MAX_PAGES = 2;
 
     private ReleaseChannel MirroredChannel { get; } = mirroredChannel;
 
@@ -79,7 +78,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
     {
         HttpRequestMessage request = new(HttpMethod.Get, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("KSPRetooledLauncher", LauncherInfo.Version));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
         return request;
     }
 
@@ -97,6 +96,6 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
                                                                                         a.Size ?? 0,
                                                                                         a.BrowserDownloadUrl,
                                                                                         a.BrowserDownloadUrl,
-                                                                                        GitHubReleaseSource.Sha256(a.Digest)))
+                                                                                        a.Digest))
                                                      ]);
 }

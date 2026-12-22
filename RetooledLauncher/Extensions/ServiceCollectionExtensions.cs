@@ -1,7 +1,9 @@
-﻿using KSP.Retooled.Launcher.App.Services;
+﻿using System.Net.Http.Headers;
+using KSP.Retooled.Launcher.App.Services;
 using KSP.Retooled.Launcher.App.ViewModels.Dialogs;
 using KSP.Retooled.Launcher.App.ViewModels.Windows;
 using KSP.Retooled.Launcher.Settings;
+using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
@@ -36,14 +38,15 @@ internal static class ServiceCollectionExtensions
         public IServiceCollection AddRetooledHttpClients()
         {
             return serviceCollection.AddHttpClient<MainViewModel>(client =>
-                                     {
-                                         client.Timeout = TimeSpan.FromMinutes(30);
-                                     })
-                                    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-                                     {
-                                         ConnectTimeout = TimeSpan.FromSeconds(15)
-                                     })
-                                    .Services;
+            {
+                client.Timeout = TimeSpan.FromMinutes(30);
+                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(15)
+            })
+            .Services;
         }
     }
 }

@@ -20,7 +20,9 @@ using KSP.Retooled.Launcher.Utils;
 using KSP.Retooled.Patch.Exceptions;
 using Microsoft.Extensions.Logging;
 using ObservableCollections;
+using Octokit;
 using Serilog.Events;
+using Release = KSP.Retooled.Launcher.Releases.Release;
 
 namespace KSP.Retooled.Launcher.App.ViewModels.Windows;
 
@@ -31,29 +33,32 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly ILauncherService launcherService;
     private readonly IDialogService dialogService;
     private readonly ILoggerFactory loggerFactory;
+    private readonly IGitHubClient githubClient;
+    private readonly IGitHubDownloadClient downloadClient;
 
     // a short connect timeout, so an unreachable GitHub turns to the mirror quickly
     private readonly HttpClient http;
 
-    private readonly GitHubMetadataCache metadata = new(Path.Combine(LauncherInfo.DataDirectory, "metadata"));
     private readonly LauncherSettings settings;
-    private readonly string? token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
     private readonly LauncherUpdater updater;
     private CancellationTokenSource? cancel;
     private ReleaseCatalog catalog = ReleaseCatalog.Empty;
     private CancellationTokenSource? releaseRefresh;
 
-    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, ILauncherService launcherService, ILogBuffer logBuffer, HttpClient http)
+    public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, ILauncherService launcherService,
+                         IGitHubClient githubClient, IGitHubDownloadClient downloadClient, ILogBuffer logBuffer, HttpClient http)
     {
         this.settings = settings;
         this.loggerFactory = loggerFactory;
         this.Logger = loggerFactory.CreateLogger<MainViewModel>();
         this.dialogService = dialogService;
         this.launcherService = launcherService;
+        this.githubClient = githubClient;
+        this.downloadClient = downloadClient;
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
 
-        this.updater = new LauncherUpdater(this.token);
+        this.updater = new LauncherUpdater();
         this.Logger.LogInformation("Running KSP Retooled Launcher {Version:l}", LauncherInfo.Version);
         this.InstallPath = settings.InstallPath is { } saved ? KspInstall.Inspect(saved).Path : string.Empty;
         this.IncludePrereleases = settings.IncludePrereleases;
@@ -269,7 +274,7 @@ public sealed partial class MainViewModel : ViewModelBase
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         try
         {
-            IReadOnlyList<Release> releases = await new GitHubReleaseSource(this.http, LauncherInfo.LauncherChannel, this.token, this.metadata).GetReleasesAsync(timeout.Token);
+            IReadOnlyList<Release> releases = await new GitHubReleaseSource(this.githubClient, this.downloadClient, LauncherInfo.LauncherChannel).GetReleasesAsync(timeout.Token);
 
             this.LauncherUpdate = new ReleaseCatalog(releases).NewerThan(LauncherInfo.Version);
         }
@@ -674,7 +679,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.Channel, this.token, this.settings.PreferredMirror, this.Logger, this.metadata);
+    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.githubClient, this.downloadClient, this.Channel, this.settings.PreferredMirror, this.Logger);
 
     private void Inspect()
     {

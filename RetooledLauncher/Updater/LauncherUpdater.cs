@@ -12,9 +12,9 @@ namespace KSP.Retooled.Launcher.App.Updater;
 /// elsewhere
 /// it is kept, and offered again.
 /// </summary>
-public sealed class LauncherUpdater(string? token)
+public sealed class LauncherUpdater
 {
-    private readonly UpdateManager manager = new(new GithubSource($"https://github.com/{LauncherInfo.LauncherChannel.Repository}", token, OnPrerelease));
+    private readonly UpdateManager manager = new(new GithubSource($"https://github.com/{LauncherInfo.LauncherChannel.Repository}", null, OnPrerelease));
     private VelopackAsset? downloaded;
 
     /// <summary>
