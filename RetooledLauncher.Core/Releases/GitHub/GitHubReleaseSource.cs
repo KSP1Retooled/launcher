@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using KSP.Retooled.Launcher.Common.Exceptions;
+﻿using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases.GitHub.Models;
 using Octokit;
 
@@ -33,8 +32,6 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
     public ReleaseChannel Channel { get; } = channel;
 
     /// <inheritdoc />
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(GitHubRelease))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(GitHubReleaseAsset))]
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
         if (!this.Channel.IsValidRepository)
