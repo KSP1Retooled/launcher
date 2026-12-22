@@ -13,6 +13,7 @@
         <ApplicationIcon>Assets/Icons/icon.ico</ApplicationIcon>
         <InvariantGlobalization>true</InvariantGlobalization>
         <PublishTrimmed>true</PublishTrimmed>
+        <TrimMode>partial</TrimMode>
         <LangVersion>15</LangVersion>
     </PropertyGroup>
 
