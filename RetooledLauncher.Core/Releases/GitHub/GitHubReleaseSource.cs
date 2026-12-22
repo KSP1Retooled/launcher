@@ -1,5 +1,4 @@
 ﻿using KSP.Retooled.Launcher.Common.Exceptions;
-using KSP.Retooled.Launcher.Utils;
 using Octokit;
 
 namespace KSP.Retooled.Launcher.Releases.GitHub;
@@ -61,10 +60,8 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
     /// <inheritdoc />
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        Task<HttpRequestMessage> requestTask = this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID);
-
         // TODO csavard: rework the entire download pipeline so that we don't need to do this
-        HttpRequestMessage request = requestTask.GetAwaiter().GetResult();
+        HttpRequestMessage request = this.DownloadClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, asset.ID).GetAwaiter().GetResult();
         request.RequestUri = new Uri(this.ApiConnection.Connection.BaseAddress, request.RequestUri!);
         yield return request;
     }
