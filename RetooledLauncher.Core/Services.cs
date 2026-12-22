@@ -1,4 +1,7 @@
 ﻿using System.Net.Http.Headers;
+using System.Text.Json;
+using KSP.Retooled.Launcher.Releases.GitCode;
+using KSP.Retooled.Launcher.Releases.GitCode.Models;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +9,7 @@ using Octokit;
 using Octokit.Caching;
 using Octokit.Internal;
 using Refit;
+
 using ProductHeaderValue = Octokit.ProductHeaderValue;
 
 namespace KSP.Retooled.Launcher;
@@ -15,14 +19,6 @@ namespace KSP.Retooled.Launcher;
 /// </summary>
 public static class Services
 {
-    /// <summary>
-    /// General Refit settings
-    /// </summary>
-    private static readonly RefitSettings RefitSettings = new()
-    {
-        ContentSerializer = new SystemTextJsonContentSerializer()
-    };
-
     /// <param name="serviceCollection">Service collection instance</param>
     extension(IServiceCollection serviceCollection)
     {
@@ -31,7 +27,8 @@ public static class Services
         /// </summary>
         public IServiceCollection AddCoreServices()
         {
-            return serviceCollection.AddGitHubServices();
+            return serviceCollection.AddGitHubServices()
+                                    .AddGitCodeServices();
         }
 
         /// <summary>
@@ -53,7 +50,7 @@ public static class Services
             // Create required services
             FileInfo responseCacheFile = new(Path.Combine(LauncherInfo.DataDirectory, "metadata", "github_cache.json"));
             serviceCollection.AddSingleton<IResponseCache>(new GitHubResponseCache(responseCacheFile))
-                             .AddRefitGeneratedClient<IGitHubDownloadClient>(RefitSettings, GITHUB_CLIENT_NAME);
+                             .AddRefitGeneratedClient<IGitHubDownloadClient>(null, GITHUB_CLIENT_NAME);
 
             // Create GitHub client
             return serviceCollection.AddSingleton<IGitHubClient>(provider =>
@@ -70,6 +67,35 @@ public static class Services
                     ResponseCache = provider.GetRequiredService<IResponseCache>()
                 };
             });
+        }
+
+        /// <summary>
+        /// Adds the GitCode specific services
+        /// </summary>
+        private IServiceCollection AddGitCodeServices()
+        {
+            // Create HTTP client
+            const string GITCODE_CLIENT_NAME = "GitCode";
+            serviceCollection.AddHttpClient(GITCODE_CLIENT_NAME, client =>
+            {
+                client.BaseAddress = new Uri("https://api.gitcode.com/api/v5");
+                client.Timeout = TimeSpan.FromMinutes(30);
+                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });
+
+            // Create refit client
+            RefitSettings refitSettings = new()
+            {
+                ContentSerializer = new SystemTextJsonContentSerializer(new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                    TypeInfoResolver     = GitCodeJsonContext.Default
+                })
+            };
+
+            return serviceCollection.AddRefitGeneratedClient<IGitCodeClient>(refitSettings, GITCODE_CLIENT_NAME)
+                                    .Services;
         }
     }
 }
