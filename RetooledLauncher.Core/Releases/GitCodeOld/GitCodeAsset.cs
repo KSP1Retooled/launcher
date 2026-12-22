@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace KSP.Retooled.Launcher.Releases.GitCode;
+namespace KSP.Retooled.Launcher.Releases.GitCodeOld;
 
 internal sealed class GitCodeAsset
 {

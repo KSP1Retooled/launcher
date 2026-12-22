@@ -3,7 +3,7 @@ using System.Text.Json;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Utils;
 
-namespace KSP.Retooled.Launcher.Releases.GitCode;
+namespace KSP.Retooled.Launcher.Releases.GitCodeOld;
 
 /// <summary>
 /// Lists the releases of a GitCode (gitcode.com) repository that mirrors a GitHub one. Its API answers anonymously in
@@ -44,7 +44,7 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
                                            .Content.ReadAsStreamAsync(cancellation)
                                            .ConfigureAwait(false);
 
-            List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeJsonContext.Default.ListGitCodeRelease, cancellation)
+            List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeOldJsonContext.Default.ListGitCodeRelease, cancellation)
                                                              .ConfigureAwait(false) ?? [];
 
             releases.AddRange(items.Select(r => Convert(r) with { Channel = this.MirroredChannel }));
