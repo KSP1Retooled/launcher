@@ -1,6 +1,0 @@
-﻿<linker>
-    <assembly fullname="RetooledLauncher.Core">
-        <type fullname="KSP.Retooled.Launcher.Releases.GitHub.GitHubRelease" preserve="all" />
-        <type fullname="KSP.Retooled.Launcher.Releases.GitHub.GitHubReleaseAsset" preserve="all" />
-    </assembly>
-</linker>

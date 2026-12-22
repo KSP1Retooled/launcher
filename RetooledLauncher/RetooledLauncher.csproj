@@ -48,7 +48,6 @@
     <ItemGroup>
         <TrimmerRootAssembly Include="Octokit" />
         <TrimmerRootAssembly Include="RetooledLauncher.Core" />
-        <TrimmerRootDescriptor Include="Properties/TrimmerRoots.xml" />
     </ItemGroup>
 
     <ItemGroup>
