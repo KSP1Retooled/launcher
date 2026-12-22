@@ -70,6 +70,16 @@ which is licensed under the MIT License.
 RetooledLauncher.Common uses FastEnum (NuGet package `FastEnum`, https://github.com/xin9le/FastEnum),
 which is licensed under the MIT License.
 
+# Octokit
+
+RetooledLauncher.Core uses Octokit (NuGet package `Octokit`, https://github.com/octokit/octokit.net),
+which is licensed under the MIT License.
+
+# Refit
+
+RetooledLauncher.Core uses Refit, through Refit.HttpClientFactory (NuGet package `Refit`, https://github.com/reactiveui/refit),
+which is licensed under the MIT License.
+
 # Avalonia
 
 RetooledLauncher uses Avalonia (NuGet package `Avalonia`, https://github.com/AvaloniaUI/Avalonia/),

@@ -31,7 +31,7 @@
         <PackageReference Include="HanumanInstitute.MvvmDialogs.Avalonia.MessageBox" Version="2.4.0" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0"/>
         <PackageReference Include="JetBrains.ExternalAnnotations" Version="10.2.172"/>
-        <PackageReference Include="MarkView.Avalonia" Version="12.5.0" />
+        <PackageReference Include="MarkView.Avalonia" Version="12.5.1" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
@@ -39,7 +39,7 @@
         <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
         <PackageReference Include="Serilog.Settings.Configuration" Version="11.0.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-        <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1" />
+        <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
         <PackageReference Include="Velopack" Version="1.2.161"/>
         <ProjectReference Include="../RetooledLauncher.Core/RetooledLauncher.Core.csproj"/>
         <ProjectReference Include="../RetooledLauncher.Common/RetooledLauncher.Common.csproj" />
