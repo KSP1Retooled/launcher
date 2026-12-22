@@ -21,4 +21,8 @@
         <PackageReference Include="Octokit" Version="14.0.0" />
         <PackageReference Include="Refit.HttpClientFactory" Version="18.2.1" />
     </ItemGroup>
+
+    <ItemGroup>
+        <TrimmerRootAssembly Include="Octokit" />
+    </ItemGroup>
 </Project>
