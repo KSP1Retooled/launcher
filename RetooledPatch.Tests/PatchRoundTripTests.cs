@@ -180,7 +180,7 @@ public sealed class PatchRoundTripTests : IDisposable
     {
         PatchManifest m = PatchFile.Open(this.PatchPath).Manifest;
         Assert.Equal(["steam-03190", "gog-03190"], m.Variants.Select(v => v.Id));
-        Assert.Contains(m.Sections, s => s.Name is "core@gog-03190");
+        Assert.Equal(["serenity", "core"], m.Sections.Select(s => s.Name));
         // the executable and buildID are literals, which read no stock file, so GOG reuses them
         List<string> withAlternatives = [..m.Outputs.Where(o => o.Recipes.Count > 1).Select(o => o.Path).Order(StringComparer.Ordinal)];
         Assert.Equal(["KSP_x64_Data/Plugins/x86_64/steam_api64.dll", "KSP_x64_Data/level0", "KSP_x64_Data/sharedassets1.assets.resS"],
@@ -189,6 +189,91 @@ public sealed class PatchRoundTripTests : IDisposable
         Assert.Equal(["KSP_x64_Data/gone.assets", "KSP_x64_Data/Plugins/x86_64/galaxy64.dll", "KSP_x64_Data/sharedassets2.assets.resS"],
                      m.Components.Single(c => c.Name is "core").Remove);
     }
+
+    /// <summary>
+    /// Two sources whose stock files differ outside the bytes that the build changes have recipes with the same blobs,
+    /// and the patch stores those once.
+    /// </summary>
+    [Fact]
+    public void RecipesWithTheSameBlobsShareThem()
+    {
+        const string PATH = "KSP_x64_Data/shared.assets";
+        byte[] literal = AddSharedOutput(PATH);
+        string patch = Path.Combine(this.root, "shared.rtpatch");
+        BuildResult built = PatchBuilder.Build(Options(patch));
+
+        PatchManifest m = PatchFile.Open(patch).Manifest;
+        List<Recipe> recipes = m.Outputs.Single(o => o.Path is PATH).Recipes;
+        Assert.Equal(2, recipes.Count);
+        Assert.NotEqual(recipes[0].Inputs(), recipes[1].Inputs());
+        Assert.True(recipes[0].ArchiveBytes >= literal.Length);
+        Assert.Equal((recipes[0].Section, recipes[0].Offset, recipes[0].ArchiveBytes),
+                     (recipes[1].Section, recipes[1].Offset, recipes[1].ArchiveBytes));
+        Assert.Contains("shared with an earlier source", built.Report);
+
+        long stored = m.Outputs.SelectMany(o => o.Recipes)
+                       .Where(r => r.Section is not null)
+                       .DistinctBy(r => (r.Section, r.Offset))
+                       .Sum(r => r.ArchiveBytes);
+        Assert.Equal(stored, m.Sections.Sum(s => s.Size));
+
+        foreach (string source in new[] { this.Steam, this.Gog })
+        {
+            string output = Path.Combine(this.root, "out-" + Path.GetFileName(source));
+            new PatchApplier(PatchFile.Open(patch), source).Apply(new ApplyOptions { OutputDirectory = output });
+            Assert.Equal(Shipped().OrderBy(p => p.Key, StringComparer.Ordinal), Tree(output).OrderBy(p => p.Key, StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>
+    /// Adds a file that the build makes by appending new bytes to a stock payload. Both sources have the payload, but
+    /// each has it in a file with different bytes after it.
+    /// </summary>
+    private byte[] AddSharedOutput(string path)
+    {
+        Random rng = new(7);
+        byte[] payload = new byte[300_000], literal = new byte[100_000];
+        rng.NextBytes(payload);
+        rng.NextBytes(literal);
+        foreach (string source in new[] { this.Steam, this.Gog })
+        {
+            byte[] own = new byte[50_000];
+            rng.NextBytes(own);
+            Write(source, path, [..payload, ..own]);
+        }
+
+        Write(this.Build, path, [..payload, ..literal]);
+        return literal;
+    }
+
+    /// <summary>
+    /// The recipes of one output are next to each other in the section, in the order that an apply reads the outputs.
+    /// </summary>
+    [Fact]
+    public void ASectionHasItsBlobsInOutputOrder()
+    {
+        PatchManifest m = PatchFile.Open(this.PatchPath).Manifest;
+        foreach (IGrouping<int?, Recipe> section in m.Outputs.SelectMany(o => o.Recipes)
+                                                     .Where(r => r.Section is not null)
+                                                     .GroupBy(r => r.Section))
+        {
+            Assert.Equal(section.Select(r => r.Offset).Order(), section.Select(r => r.Offset));
+        }
+    }
+
+    [Theory]
+    [InlineData(27, 0, 27)]
+    [InlineData(27, 1L << 27, 27)]
+    [InlineData(27, (1L << 27) + 1, 28)]
+    [InlineData(27, 280L << 20, 29)]
+    [InlineData(27, 1L << 29, 29)]
+    [InlineData(27, (1L << 29) + 1, 27)]
+    [InlineData(31, 280L << 20, 31)]
+    public void TheWindowGrowsToReachASimilarBlob(int window, long distance, int expected) =>
+        Assert.Equal(expected, PatchBuilder.WindowFor(window, [1000, distance]));
+
+    [Fact]
+    public void AWindowThatNoBlobNeedsStaysTheSame() => Assert.Equal(27, PatchBuilder.WindowFor(27, []));
 
     [Fact]
     public void RelocatedStockBytesBecomeCopies()

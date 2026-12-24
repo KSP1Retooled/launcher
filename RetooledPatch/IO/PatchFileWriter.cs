@@ -34,13 +34,17 @@ public sealed class PatchFileWriter : IDisposable
     /// <summary>
     /// Starts a section; write its blobs to the returned stream, then call <see cref="EndSection"/>.
     /// </summary>
-    public Stream BeginSection(string name)
+    /// <param name="name">The section's name.</param>
+    /// <param name="window">The section's own window log, or null for the writer's.</param>
+    public Stream BeginSection(string name, int? window = null)
     {
+        int log = window ?? this.windowLog;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(log, PatchFile.MAX_WINDOW_LOG, nameof(window));
         if (this.open is not null) throw new InvalidOperationException("previous section not ended");
 
         CompressionStream zstd = new(this.file, this.level, 1 << 20);
         zstd.SetParameter(ZSTD_cParameter.ZSTD_c_enableLongDistanceMatching, 1);
-        zstd.SetParameter(ZSTD_cParameter.ZSTD_c_windowLog, this.windowLog);
+        zstd.SetParameter(ZSTD_cParameter.ZSTD_c_windowLog, log);
         if (this.workers > 1) zstd.SetParameter(ZSTD_cParameter.ZSTD_c_nbWorkers, this.workers);
         (this.openName, this.openOffset) = (name, this.file.Position);
         return this.open = new CountingStream(zstd);
