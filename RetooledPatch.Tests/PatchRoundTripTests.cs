@@ -191,8 +191,8 @@ public sealed class PatchRoundTripTests : IDisposable
     }
 
     /// <summary>
-    /// Two sources whose stock files differ outside the bytes that the build changes have recipes with the same blobs,
-    /// and the patch stores those once.
+    /// Steam and GOG have different versions of this file, so each one needs its own recipe. Both recipes need the same
+    /// new data, and we should only store that data once.
     /// </summary>
     [Fact]
     public void RecipesWithTheSameBlobsShareThem()
@@ -226,8 +226,8 @@ public sealed class PatchRoundTripTests : IDisposable
     }
 
     /// <summary>
-    /// Adds a file that the build makes by appending new bytes to a stock payload. Both sources have the payload, but
-    /// each has it in a file with different bytes after it.
+    /// Adds a file that starts with the same bytes in both sources and in the build, but ends differently in each of
+    /// them. Returns the bytes at the end of the build's version, which the patch has to store.
     /// </summary>
     private byte[] AddSharedOutput(string path)
     {
@@ -247,7 +247,8 @@ public sealed class PatchRoundTripTests : IDisposable
     }
 
     /// <summary>
-    /// The recipes of one output are next to each other in the section, in the order that an apply reads the outputs.
+    /// <see cref="SectionReader"/> can't go backwards, so the blobs in a section must be in the same order as the
+    /// outputs that use them.
     /// </summary>
     [Fact]
     public void ASectionHasItsBlobsInOutputOrder()
@@ -260,20 +261,6 @@ public sealed class PatchRoundTripTests : IDisposable
             Assert.Equal(section.Select(r => r.Offset).Order(), section.Select(r => r.Offset));
         }
     }
-
-    [Theory]
-    [InlineData(27, 0, 27)]
-    [InlineData(27, 1L << 27, 27)]
-    [InlineData(27, (1L << 27) + 1, 28)]
-    [InlineData(27, 280L << 20, 29)]
-    [InlineData(27, 1L << 29, 29)]
-    [InlineData(27, (1L << 29) + 1, 27)]
-    [InlineData(31, 280L << 20, 31)]
-    public void TheWindowGrowsToReachASimilarBlob(int window, long distance, int expected) =>
-        Assert.Equal(expected, PatchBuilder.WindowFor(window, [1000, distance]));
-
-    [Fact]
-    public void AWindowThatNoBlobNeedsStaysTheSame() => Assert.Equal(27, PatchBuilder.WindowFor(27, []));
 
     [Fact]
     public void RelocatedStockBytesBecomeCopies()

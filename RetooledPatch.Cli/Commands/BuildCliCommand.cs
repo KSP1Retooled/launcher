@@ -53,10 +53,7 @@ public sealed class BuildCliCommand(ILogger<BuildCliCommand> logger) : ICliRunWi
     [CliOption(Name = "--level", HelpName = "n", Description = "The zstd compression level.")]
     public int Level { get; set; } = BuildOptions.DEFAULT_LEVEL;
 
-    [CliOption(Name = "--window", HelpName = "n",
-               Description = "The zstd window size, as a power of 2. For example, 27 is 128 MB. It must be between 10 and 31, which is 2 GB. " +
-                             "The command uses a larger window, of up to 512 MB, for a section where two sources need similar data that is " +
-                             "further apart than this.")]
+    [CliOption(Name = "--window", HelpName = "n", Description = "The zstd window size, as a power of 2.")]
     public int Window { get; set; } = BuildOptions.DEFAULT_WINDOW;
 
     public int Run()

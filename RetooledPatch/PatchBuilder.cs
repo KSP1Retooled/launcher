@@ -25,8 +25,8 @@ namespace KSP.Retooled.Patch;
 /// identical stock bytes found anywhere in scope (<see cref="CopyMatcher"/>) and, for the gaps between them, bsdiff
 /// against the stock file at the same path or a literal, whichever compresses smaller. Each further source reuses
 /// every recipe whose stock files it has with the same content, and only the remaining outputs are planned again
-/// against its files. Those recipes go into the same section as the first source's, next to the other recipes for the
-/// same output. Recipes with identical blobs share one copy of them, and zstd finds what is common to similar ones.
+/// against its files. All of the sources use the same sections, and the data for one output is stored together. This
+/// means that we only store identical data once, and that zstd can remove the repeated parts of similar data.
 /// </summary>
 public static partial class PatchBuilder
 {
@@ -44,13 +44,6 @@ public static partial class PatchBuilder
     /// </summary>
     private const int MIN_DIFF_GAP = 4 << 10;
     private const int MIN_DIFF_WINDOW = 256 << 10;
-
-    /// <summary>
-    /// The largest zstd window (512 MB) that the builder chooses by itself. An apply needs that much memory for each
-    /// section that has such a window.
-    /// </summary>
-    internal const int MAX_AUTOMATIC_WINDOW = 29;
-
     /// <summary>
     /// Never part of a stock base or a shipped build: user data, logs, Unity's backup folders, the part icon / craft
     /// caches KSP writes at runtime (absent from a fresh install, different in every played one), the folder metadata
@@ -799,9 +792,9 @@ public static partial class PatchBuilder
     }
 
     /// <summary>
-    /// Writes one section per component, then the manifest. A section has the blobs of every source's recipes in output
-    /// order, because an apply only reads forward through it. A recipe whose blobs are identical to an earlier recipe's
-    /// for the same output points at those instead of repeating them. A recipe without blobs has no section.
+    /// Writes one section for each component, and then the manifest. The blobs have to be in the same order as the
+    /// outputs, because <see cref="SectionReader"/> can't go backwards. If a recipe has no blobs then we don't give it a
+    /// section.
     /// </summary>
     private static void WriteFile(string path, PatchManifest manifest, List<List<PlannedRecipe>> outputs, BuildOptions o, StringBuilder report)
     {
@@ -811,8 +804,7 @@ public static partial class PatchBuilder
         foreach (IGrouping<int, PlannedBlobs> component in blobs.GroupBy(b => b.Output.target.component).OrderBy(g => g.Key))
         {
             string name = Components[component.Key].Name;
-            int window = WindowFor(o.Window, component.Select(b => b.Distance));
-            Stream stream = writer.BeginSection(name, window);
+            Stream stream = writer.BeginSection(name);
             int index = manifest.Sections.Count;
             foreach (PlannedBlobs planned in component)
             {
@@ -827,7 +819,7 @@ public static partial class PatchBuilder
 
             Section section = writer.EndSection();
             manifest.Sections.Add(section);
-            report.AppendLine(CultureInfo.InvariantCulture, $"section {name,-32} {section.Size / 1048576.0,10:F1} MB -> {section.Length / 1048576.0,8:F1} MB (window {1L << window >> 20} MB)");
+            report.AppendLine(CultureInfo.InvariantCulture, $"section {name,-32} {section.Size / 1048576.0,10:F1} MB -> {section.Length / 1048576.0,8:F1} MB");
         }
 
         foreach (string source in outputs.SelectMany(r => r).Select(r => r.Source).Distinct())
@@ -841,15 +833,15 @@ public static partial class PatchBuilder
     }
 
     /// <summary>
-    /// Groups one output's recipes by the content of their blobs. The groups are in the order that their first recipes
-    /// were planned.
+    /// Finds the recipes for one output that have identical blobs, so that we only write those blobs once.
     /// </summary>
     private static List<PlannedBlobs> DistinctBlobs(List<PlannedRecipe> recipes)
     {
         List<PlannedRecipe> withBlobs = [..recipes.Where(r => r.Recipe.ArchiveBytes > 0)];
         if (withBlobs.Count is 0) return [];
 
-        // Reading the blobs of a large output takes a while, so only those that can match are hashed.
+        // It takes a while to hash the blobs of a large output, so we skip any that can't have a match because no
+        // other recipe has blobs of the same length.
         HashSet<long> repeated =
         [
             ..withBlobs.GroupBy(r => r.Recipe.ArchiveBytes).Where(g => g.Count() > 1).Select(g => g.Key)
@@ -867,10 +859,7 @@ public static partial class PatchBuilder
                 continue;
             }
 
-            // Blobs that differ a little can also differ in length, so the bytes they have in common are at most the
-            // longer of the two lengths apart.
-            long distance = distinct.Count is 0 ? 0 : Math.Max(distinct[^1].Length, length);
-            PlannedBlobs blobs = new(recipe.PlannedOutput, [recipe], length, distance);
+            PlannedBlobs blobs = new(recipe.PlannedOutput, [recipe], length);
             distinct.Add(blobs);
             if (hash is not null) byHash[hash] = blobs;
         }
@@ -883,19 +872,6 @@ public static partial class PatchBuilder
         using HashingStream hashing = new(Stream.Null);
         WriteBlobs(plan, hashing, new byte[1 << 20]);
         return Convert.ToHexString(hashing.Hash());
-    }
-
-    /// <summary>
-    /// The window for a section, at least <paramref name="window"/>: the smallest that lets zstd match every blob with
-    /// the similar one that is up to the given distance before it. A distance over the largest automatic window is
-    /// ignored, because even that window wouldn't reach.
-    /// </summary>
-    internal static int WindowFor(int window, IEnumerable<long> distances)
-    {
-        long farthest = distances.Where(d => d <= 1L << MAX_AUTOMATIC_WINDOW).DefaultIfEmpty().Max();
-        while (1L << window < farthest) window++;
-
-        return window;
     }
 
     private static void WriteBlobs(PlannedOutput plan, Stream archive, byte[] buffer)
@@ -1060,15 +1036,14 @@ public static partial class PatchBuilder
     }
 
     /// <summary>
-    /// A recipe, the plan that has its blobs, and the source that it was planned for.
+    /// A recipe, along with the plan that we made it from and the name of the source that it is for.
     /// </summary>
     private sealed record PlannedRecipe(Recipe Recipe, PlannedOutput PlannedOutput, string Source);
 
     /// <summary>
-    /// Blobs that one or more recipes for the same output read. <see cref="Distance"/> is how far back the output's
-    /// previous blobs can be, or 0 for the first ones.
+    /// Blobs that we write once, and all of the recipes that use them.
     /// </summary>
-    private sealed record PlannedBlobs(PlannedOutput Output, List<PlannedRecipe> Recipes, long Length, long Distance);
+    private sealed record PlannedBlobs(PlannedOutput Output, List<PlannedRecipe> Recipes, long Length);
 
     /// <summary>
     /// One worker's buffers for a reference window of up to the given length.

@@ -48,8 +48,8 @@ public sealed class PatchManifest
     public List<Section> Sections { get; set; } = [];
 
     /// <summary>
-    /// Sorted by component, then path; recipes' blobs appear in each section in this order. Recipes of one output can
-    /// share the same blobs.
+    /// Sorted by component, then path; recipes' blobs appear in each section in this order. Two recipes for the same
+    /// output can point at the same blobs.
     /// </summary>
     public List<OutputFile> Outputs { get; set; } = [];
 
