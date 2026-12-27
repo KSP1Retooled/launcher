@@ -195,10 +195,10 @@ public sealed class PatchRoundTripTests : IDisposable
     /// new data, and we should only store that data once.
     /// </summary>
     [Fact]
-    public void RecipesWithTheSameBlobsShareThem()
+    public void Build_StoresIdenticalDataOnce()
     {
         const string PATH = "KSP_x64_Data/shared.assets";
-        byte[] literal = AddSharedOutput(PATH);
+        byte[] literal = AddFileWithDifferentEndings(PATH);
         string patch = Path.Combine(this.root, "shared.rtpatch");
         BuildResult built = PatchBuilder.Build(Options(patch));
 
@@ -229,7 +229,7 @@ public sealed class PatchRoundTripTests : IDisposable
     /// Adds a file that starts with the same bytes in both sources and in the build, but ends differently in each of
     /// them. Returns the bytes at the end of the build's version, which the patch has to store.
     /// </summary>
-    private byte[] AddSharedOutput(string path)
+    private byte[] AddFileWithDifferentEndings(string path)
     {
         Random rng = new(7);
         byte[] payload = new byte[300_000], literal = new byte[100_000];
@@ -251,7 +251,7 @@ public sealed class PatchRoundTripTests : IDisposable
     /// outputs that use them.
     /// </summary>
     [Fact]
-    public void ASectionHasItsBlobsInOutputOrder()
+    public void Build_WritesBlobsInOutputOrder()
     {
         PatchManifest m = PatchFile.Open(this.PatchPath).Manifest;
         foreach (IGrouping<int?, Recipe> section in m.Outputs.SelectMany(o => o.Recipes)
