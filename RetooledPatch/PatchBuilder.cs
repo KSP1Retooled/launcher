@@ -20,13 +20,7 @@ using ZstdSharp;
 namespace KSP.Retooled.Patch;
 
 /// <summary>
-/// Builds one patch file that turns any of several stock installs into the same retooled build (thread #241). The
-/// first source is planned in full: an output is either identical to a stock file or a sequence of runs, copies of
-/// identical stock bytes found anywhere in scope (<see cref="CopyMatcher"/>) and, for the gaps between them, bsdiff
-/// against the stock file at the same path or a literal, whichever compresses smaller. Each further source reuses
-/// every recipe whose stock files it has with the same content, and only the remaining outputs are planned again
-/// against its files. All of the sources use the same sections, and the data for one output is stored together. This
-/// means that we only store identical data once, and that zstd can remove the repeated parts of similar data.
+/// Builds a patch file that can be used to convert any one of a set of stock installs into a retooled build.
 /// </summary>
 public static partial class PatchBuilder
 {
@@ -791,11 +785,6 @@ public static partial class PatchBuilder
         return recipe;
     }
 
-    /// <summary>
-    /// Writes one section for each component, and then the manifest. The blobs have to be in the same order as the
-    /// outputs, because <see cref="SectionReader"/> can't go backwards. If a recipe has no blobs then we don't give it a
-    /// section.
-    /// </summary>
     private static void WriteFile(string path, PatchManifest manifest, List<List<PlannedRecipe>> outputs, BuildOptions o, StringBuilder report)
     {
         List<PlannedBlobs> blobs = [..outputs.SelectMany(DistinctBlobs)];
@@ -832,9 +821,6 @@ public static partial class PatchBuilder
         writer.Finish(manifest);
     }
 
-    /// <summary>
-    /// Finds the recipes for one output that have identical blobs, so that we only write those blobs once.
-    /// </summary>
     private static List<PlannedBlobs> DistinctBlobs(List<PlannedRecipe> recipes)
     {
         List<PlannedRecipe> withBlobs = [..recipes.Where(r => r.Recipe.ArchiveBytes > 0)];
@@ -1035,19 +1021,10 @@ public static partial class PatchBuilder
         public long GapBytes => this.Gaps.Sum(g => (long)g.Length);
     }
 
-    /// <summary>
-    /// A recipe, along with the plan that we made it from and the name of the source that it is for.
-    /// </summary>
     private sealed record PlannedRecipe(Recipe Recipe, PlannedOutput PlannedOutput, string Source);
 
-    /// <summary>
-    /// Blobs that we write once, and all of the recipes that use them.
-    /// </summary>
     private sealed record PlannedBlobs(PlannedOutput Output, List<PlannedRecipe> Recipes, long Length);
 
-    /// <summary>
-    /// One worker's buffers for a reference window of up to the given length.
-    /// </summary>
     private sealed class DiffWorkspace(int capacity)
     {
         public readonly int[] prefixes = GC.AllocateUninitializedArray<int>(BsDiff.PREFIX_INDEX_LENGTH);
