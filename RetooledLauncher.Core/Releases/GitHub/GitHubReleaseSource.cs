@@ -48,11 +48,15 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
         }
         catch (RateLimitExceededException e)
         {
-            throw new LauncherException($"GitHub's rate limit was reached, try again after {e.Reset:U}", e);
+            throw new LauncherException($"GitHub's rate limit was reached, try again after {e.Reset:u}", e);
         }
         catch (AbuseException e)
         {
             throw new LauncherException($"GitHub's API abuse limits triggered, try again in {e.RetryAfterSeconds ?? 60} seconds", e);
+        }
+        catch (ApiException e)
+        {
+            throw new LauncherException($"GitHub returned HTTP {(int)e.StatusCode} for {this.Channel.Repository}: {e.Message}", e);
         }
 
         return ConvertToLauncherRelease(githubReleases);
