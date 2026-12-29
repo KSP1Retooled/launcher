@@ -8,7 +8,11 @@ public sealed class BuildOptions
 {
     public const int DEFAULT_LEVEL = 19;
 
-    public const int DEFAULT_WINDOW = 27;
+    /// <summary>
+    /// 512 MB. The data for <c>resources.assets</c> is about 280 MB, and zstd can only remove the parts that two sources
+    /// have in common if the window is larger than that.
+    /// </summary>
+    public const int DEFAULT_WINDOW = 29;
 
     public required IReadOnlyList<BuildSource> Sources { get; init; }
 

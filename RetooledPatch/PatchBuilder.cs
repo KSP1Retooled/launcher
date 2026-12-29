@@ -20,12 +20,7 @@ using ZstdSharp;
 namespace KSP.Retooled.Patch;
 
 /// <summary>
-/// Builds one patch file that turns any of several stock installs into the same retooled build (thread #241). The
-/// first source is planned in full: an output is either identical to a stock file or a sequence of runs, copies of
-/// identical stock bytes found anywhere in scope (<see cref="CopyMatcher"/>) and, for the gaps between them, bsdiff
-/// against the stock file at the same path or a literal, whichever compresses smaller. Each further source reuses
-/// every recipe whose stock files it has with the same content, and only the remaining outputs are planned again
-/// against its files, into a section of their own.
+/// Builds a patch file that can be used to convert any one of a set of stock installs into a retooled build.
 /// </summary>
 public static partial class PatchBuilder
 {
@@ -207,8 +202,7 @@ public static partial class PatchBuilder
                                                    logger, clock);
             foreach (PlannedOutput plan in plans)
             {
-                string section = Components[plan.target.component].Name + (v is 0 ? string.Empty : "@" + source.Id);
-                recipes[plan.target].Add(new PlannedRecipe(ToRecipe(plan, SourceIndex), plan, section));
+                recipes[plan.target].Add(new PlannedRecipe(ToRecipe(plan, SourceIndex), plan, source.Id));
             }
 
             Report(report, source.Id, plans);
@@ -255,7 +249,7 @@ public static partial class PatchBuilder
         ];
 
         GC.Collect(2, GCCollectionMode.Forced, true, true);
-        WriteFile(outPath, manifest, [..ordered.SelectMany(t => recipes[t])], o, report);
+        WriteFile(outPath, manifest, [..ordered.Select(t => recipes[t])], o, report);
         logger.LogInformation("Wrote {OutPath:l} ({Length:F1} MB) at {ElapsedTotalSeconds:F0}s", outPath, new FileInfo(outPath).Length / 1048576d, clock.Elapsed.TotalSeconds);
         return new BuildResult(manifest, report.ToString());
     }
@@ -791,29 +785,25 @@ public static partial class PatchBuilder
         return recipe;
     }
 
-    /// <summary>
-    /// Writes the sections (each source's recipes per component, blobs in output order), then the manifest. Sections
-    /// of the first source come first; a recipe without blobs has no section.
-    /// </summary>
-    private static void WriteFile(string path, PatchManifest manifest, List<PlannedRecipe> recipes, BuildOptions o, StringBuilder report)
+    private static void WriteFile(string path, PatchManifest manifest, List<List<PlannedRecipe>> outputs, BuildOptions o, StringBuilder report)
     {
-        List<string> sectionNames =
-        [
-            ..recipes.Where(r => r.Recipe.ArchiveBytes > 0).Select(r => r.SectionName).Distinct()
-                     .OrderBy(n => n.Contains('@') ? 1 : 0).ThenBy(n => recipes.FindIndex(r => r.SectionName == n))
-        ];
-
+        List<PlannedBlobs> blobs = [..outputs.SelectMany(DistinctBlobs)];
         using PatchFileWriter writer = new(path, o.Level, o.Window, o.Jobs);
         byte[] buffer = new byte[1 << 20];
-        foreach (string name in sectionNames)
+        foreach (IGrouping<int, PlannedBlobs> component in blobs.GroupBy(b => b.Output.target.component).OrderBy(g => g.Key))
         {
+            string name = Components[component.Key].Name;
             Stream stream = writer.BeginSection(name);
             int index = manifest.Sections.Count;
-            foreach (PlannedRecipe planned in recipes.Where(r => r.SectionName == name && r.Recipe.ArchiveBytes > 0))
+            foreach (PlannedBlobs planned in component)
             {
-                planned.Recipe.Section = index;
-                planned.Recipe.Offset = stream.Position;
-                WriteBlobs(planned.PlannedOutput, stream, buffer);
+                foreach (PlannedRecipe recipe in planned.Recipes)
+                {
+                    recipe.Recipe.Section = index;
+                    recipe.Recipe.Offset = stream.Position;
+                }
+
+                WriteBlobs(planned.Output, stream, buffer);
             }
 
             Section section = writer.EndSection();
@@ -821,7 +811,53 @@ public static partial class PatchBuilder
             report.AppendLine(CultureInfo.InvariantCulture, $"section {name,-32} {section.Size / 1048576.0,10:F1} MB -> {section.Length / 1048576.0,8:F1} MB");
         }
 
+        foreach (string source in outputs.SelectMany(r => r).Select(r => r.Source).Distinct())
+        {
+            long own = blobs.Where(b => b.Recipes[0].Source == source).Sum(b => b.Length);
+            long shared = blobs.Sum(b => b.Length * b.Recipes.Skip(1).Count(r => r.Source == source));
+            report.AppendLine(CultureInfo.InvariantCulture, $"blobs of {source,-31} {own / 1048576.0,10:F1} MB stored, {shared / 1048576.0,8:F1} MB shared with an earlier source");
+        }
+
         writer.Finish(manifest);
+    }
+
+    private static List<PlannedBlobs> DistinctBlobs(List<PlannedRecipe> recipes)
+    {
+        List<PlannedRecipe> withBlobs = [..recipes.Where(r => r.Recipe.ArchiveBytes > 0)];
+        if (withBlobs.Count is 0) return [];
+
+        // It takes a while to hash the blobs of a large output, so we skip any that can't have a match because no
+        // other recipe has blobs of the same length.
+        HashSet<long> repeated =
+        [
+            ..withBlobs.GroupBy(r => r.Recipe.ArchiveBytes).Where(g => g.Count() > 1).Select(g => g.Key)
+        ];
+
+        List<PlannedBlobs> distinct = [];
+        Dictionary<string, PlannedBlobs> byHash = [];
+        foreach (PlannedRecipe recipe in withBlobs)
+        {
+            long length = recipe.Recipe.ArchiveBytes;
+            string? hash = repeated.Contains(length) ? HashBlobs(recipe.PlannedOutput) : null;
+            if (hash is not null && byHash.TryGetValue(hash, out PlannedBlobs? same))
+            {
+                same.Recipes.Add(recipe);
+                continue;
+            }
+
+            PlannedBlobs blobs = new(recipe.PlannedOutput, [recipe], length);
+            distinct.Add(blobs);
+            if (hash is not null) byHash[hash] = blobs;
+        }
+
+        return distinct;
+    }
+
+    private static string HashBlobs(PlannedOutput plan)
+    {
+        using HashingStream hashing = new(Stream.Null);
+        WriteBlobs(plan, hashing, new byte[1 << 20]);
+        return Convert.ToHexString(hashing.Hash());
     }
 
     private static void WriteBlobs(PlannedOutput plan, Stream archive, byte[] buffer)
@@ -985,14 +1021,10 @@ public static partial class PatchBuilder
         public long GapBytes => this.Gaps.Sum(g => (long)g.Length);
     }
 
-    /// <summary>
-    /// A recipe and the plan whose blobs it writes into section <see cref="SectionName"/>.
-    /// </summary>
-    private sealed record PlannedRecipe(Recipe Recipe, PlannedOutput PlannedOutput, string SectionName);
+    private sealed record PlannedRecipe(Recipe Recipe, PlannedOutput PlannedOutput, string Source);
 
-    /// <summary>
-    /// One worker's buffers for a reference window of up to the given length.
-    /// </summary>
+    private sealed record PlannedBlobs(PlannedOutput Output, List<PlannedRecipe> Recipes, long Length);
+
     private sealed class DiffWorkspace(int capacity)
     {
         public readonly int[] prefixes = GC.AllocateUninitializedArray<int>(BsDiff.PREFIX_INDEX_LENGTH);
