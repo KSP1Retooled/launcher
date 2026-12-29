@@ -1,4 +1,5 @@
-﻿using KSP.Retooled.Launcher.Utils;
+﻿using KSP.Retooled.Launcher.Releases;
+using KSP.Retooled.Launcher.Utils;
 
 namespace KSP.Retooled.Launcher.Installs;
 

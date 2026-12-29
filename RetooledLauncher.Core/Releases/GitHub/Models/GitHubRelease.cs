@@ -1,0 +1,79 @@
+﻿using System.Diagnostics;
+using System.Globalization;
+using JetBrains.Annotations;
+using Octokit;
+
+namespace KSP.Retooled.Launcher.Releases.GitHub.Models;
+
+/// <summary>
+/// This is mostly entirely copied from https://github.com/octokit/octokit.net/blob/main/Octokit/Models/Response/Release.cs
+/// We can't just inherit the original class as it breaks Octokit's JSON deserialization
+/// </summary>
+[PublicAPI, DebuggerDisplay("{DebuggerDisplay,nq}")]
+public sealed class GitHubRelease
+{
+    public GitHubRelease() { }
+
+    public GitHubRelease(string url, string htmlUrl, string assetsUrl, string uploadUrl, long id, string nodeId, string tagName, string targetCommitish, string name, string body,
+                          bool draft, bool prerelease, DateTimeOffset createdAt, DateTimeOffset? publishedAt, Author author, string tarballUrl, string zipballUrl,
+                          IReadOnlyList<GitHubReleaseAsset> assets)
+    {
+        this.Url = url;
+        this.HtmlUrl = htmlUrl;
+        this.AssetsUrl = assetsUrl;
+        this.UploadUrl = uploadUrl;
+        this.Id = id;
+        this.NodeId = nodeId;
+        this.TagName = tagName;
+        this.TargetCommitish = targetCommitish;
+        this.Name = name;
+        this.Body = body;
+        this.Draft = draft;
+        this.Prerelease = prerelease;
+        this.CreatedAt = createdAt;
+        this.PublishedAt = publishedAt;
+        this.Author = author;
+        this.TarballUrl = tarballUrl;
+        this.ZipballUrl = zipballUrl;
+        this.Assets = assets;
+    }
+
+    public string? Url { get; private set; }
+
+    public string? HtmlUrl { get; private set; }
+
+    public string? AssetsUrl { get; private set; }
+
+    public string? UploadUrl { get; private set; }
+
+    public long Id { get; private set; }
+
+    public string? NodeId { get; private set; }
+
+    public string? TagName { get; private set; }
+
+    public string? TargetCommitish { get; private set; }
+
+    public string? Name { get; private set; }
+
+    public string? Body { get; private set; }
+
+    public bool Draft { get; private set; }
+
+    public bool Prerelease { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset? PublishedAt { get; private set; }
+
+    public Author? Author { get; private set; }
+
+    public string? TarballUrl { get; private set; }
+
+    public string? ZipballUrl { get; private set; }
+
+    // Replaced - points to our own asset model
+    public IReadOnlyList<GitHubReleaseAsset>? Assets { get; private set; }
+
+    internal string DebuggerDisplay => string.Format(CultureInfo.InvariantCulture, "Name: {0} PublishedAt: {1}", this.Name, this.PublishedAt);
+}

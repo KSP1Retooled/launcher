@@ -1,7 +1,8 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using KSP.Retooled.Launcher.Releases;
 
-namespace KSP.Retooled.Launcher.Utils;
+namespace KSP.Retooled.Launcher.Converters;
 
 public sealed class ReleaseChannelJsonConverter  : JsonConverter<ReleaseChannel?>
 {

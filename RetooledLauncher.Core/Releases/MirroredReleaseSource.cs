@@ -6,6 +6,7 @@ using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Octokit;
 
 namespace KSP.Retooled.Launcher.Releases;
 
@@ -34,7 +35,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
 
     private string SecondName => this.GitCodeFirst ? this.GitHubName : this.GitCodeName;
 
-    private string GitHubName => $"github.com/{github.Repository}";
+    private string GitHubName => $"github.com/{github.Channel.Repository}";
 
     private string GitCodeName => $"gitcode.com/{gitcode.Repository}";
 
@@ -74,9 +75,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
         bool fromGitCode = GitCodeReleaseSource.IsGitCodeAsset(asset);
-        IEnumerable<HttpRequestMessage> onGitHub = fromGitCode
-                                                       ? Copy(github, github.DownloadUrl(release.Tag, asset.Name))
-                                                       : github.AssetRequests(release, asset);
+        IEnumerable<HttpRequestMessage> onGitHub = github.AssetRequests(release, asset);
 
         IEnumerable<HttpRequestMessage> onGitCode = fromGitCode
                                                         ? gitcode.AssetRequests(release, asset)
@@ -104,13 +103,13 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     /// GitHub alone.
     /// </summary>
     public static IReleaseSource For(HttpClient http,
+                                     IGitHubClient githubClient,
+                                     IGitHubDownloadClient downloadClient,
                                      ReleaseChannel channel,
-                                     string? token = null,
                                      ReleaseMirror preferred = ReleaseMirror.GITHUB,
-                                     ILogger? logger = null,
-                                     GitHubMetadataCache? cache = null)
+                                     ILogger? logger = null)
     {
-        GitHubReleaseSource github = new(http, channel, token, cache);
+        GitHubReleaseSource github = new(githubClient, downloadClient, channel);
         return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
                                                new GitCodeReleaseSource(http, channel),

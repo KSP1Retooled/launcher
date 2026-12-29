@@ -1,10 +1,14 @@
 ﻿using KSP.Retooled.Launcher.Common;
-using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
+using Octokit;
+using Octokit.Internal;
+using Refit;
 using Xunit;
+using Release = KSP.Retooled.Launcher.Releases.Release;
+using ReleaseAsset = KSP.Retooled.Launcher.Releases.ReleaseAsset;
 
 namespace KSP.Retooled.Launcher.Tests;
 
@@ -14,6 +18,17 @@ public sealed class GitHubReleaseSourceTests
     private const string PAGE2 = "https://api.github.com/repos/o/r/releases?per_page=100&page=2";
     private static readonly ReleaseChannel TestChannel = new("o", "r");
     private static readonly ReleaseChannel TestDebugChannel = TestChannel with { Flags = ChannelFlags.DEBUG };
+
+    private static (IGitHubClient, IGitHubDownloadClient) FromHttp(FakeHttp http)
+    {
+        ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
+        IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
+        IGitHubClient githubClient = new GitHubClient(connection);
+
+        IGitHubDownloadClient downloadClient = RestService.ForGenerated<IGitHubDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
+
+        return (githubClient, downloadClient);
+    }
 
     public static readonly (ReleaseChannel, string)[] AChannelPicksItsOwnPatchFromItsRepositoryData =
     [
@@ -34,7 +49,8 @@ public sealed class GitHubReleaseSourceTests
                       ] } ]
                   """);
 
-        Release release = Assert.Single(await new GitHubReleaseSource(new HttpClient(http), channel).GetReleasesAsync(TestContext.Current.CancellationToken));
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        Release release = Assert.Single(await new GitHubReleaseSource(githubClient, downloadClient, channel).GetReleasesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(channel, release.Channel);
         Assert.Equal(expected, release.PatchFor(Platform.WINDOWS)?.Name);
@@ -81,7 +97,8 @@ public sealed class GitHubReleaseSourceTests
         http.Json(PAGE2,
                   """[ { "tag_name": "v1.0.0", "prerelease": false, "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": [] } ]""");
 
-        IReadOnlyList<Release> releases = await new GitHubReleaseSource(new HttpClient(http), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
+        (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        IReadOnlyList<Release> releases = await new GitHubReleaseSource(githubClient, downloadClient, TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["v1.1.0-beta.1", "v1.0.0"], releases.Select(r => r.Tag));
         Assert.All(releases, r => Assert.Equal(TestChannel, r.Channel));
@@ -92,17 +109,6 @@ public sealed class GitHubReleaseSourceTests
         Assert.Equal("abcdef", asset.Sha256);
         Assert.Same(asset, beta.PatchFor(Platform.WINDOWS));
         Assert.Null(beta.PatchFor(Platform.LINUX));
-        Assert.All(http.requests, r => Assert.Contains("KSPRetooledLauncher", r.Headers.UserAgent.ToString()));
+        Assert.All(http.requests, r => Assert.Contains(LauncherInfo.USER_AGENT, r.Headers.UserAgent.ToString()));
     }
-
-    [Fact]
-    public async Task ExplainsAMissingRepository()
-    {
-        LauncherException error = await Assert.ThrowsAsync<LauncherException>(() => new GitHubReleaseSource(new HttpClient(new FakeHttp()), TestChannel).GetReleasesAsync(TestContext.Current.CancellationToken));
-
-        Assert.Contains("GITHUB_TOKEN", error.Message);
-    }
-
-    [Theory, InlineData("KSP1Retooled/retooled", true), InlineData("a/b.c-d_e", true), InlineData("noslash", false), InlineData("a/b/c", false), InlineData("a/../b", false)]
-    public void ValidatesRepositoryNames(string repository, bool valid) => Assert.Equal(valid, GitHubReleaseSource.IsValidRepository(repository));
 }

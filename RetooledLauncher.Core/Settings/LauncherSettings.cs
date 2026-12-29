@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Utils;
 
 namespace KSP.Retooled.Launcher.Settings;
