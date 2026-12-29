@@ -1,4 +1,6 @@
-﻿using KSP.Retooled.Launcher.Common.Exceptions;
+﻿using System.Net;
+using System.Text;
+using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitHub;
@@ -121,6 +123,41 @@ public sealed class MirrorTests
 
         IReadOnlyList<FakeLogRecord> records = this.logger.Collector.GetSnapshot();
         Assert.Contains(records, record => record.Message.Contains("no route to host", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static readonly (HttpStatusCode, string, string)[] ListsFromTheMirrorWhenGitHubAnswersWithAnErrorData =
+    [
+        (HttpStatusCode.Forbidden, "API rate limit exceeded for 192.0.2.1.", "2027-01-01 00:00:00Z"),
+        (HttpStatusCode.Forbidden, "You have exceeded a secondary rate limit.", "403"),
+        (HttpStatusCode.Forbidden, "Forbidden", "403"),
+        (HttpStatusCode.TooManyRequests, "Too many requests", "429"),
+        (HttpStatusCode.NotFound, "Not Found", "404"),
+        (HttpStatusCode.ServiceUnavailable, "Unavailable", "503")
+    ];
+
+    [Theory, MemberData(nameof(ListsFromTheMirrorWhenGitHubAnswersWithAnErrorData))]
+    public async Task ListsFromTheMirrorWhenGitHubAnswersWithAnError(HttpStatusCode status, string message, string logged)
+    {
+        FakeHttp http = new();
+        http.routes[GitHubList] = () => new HttpResponseMessage(status)
+        {
+            Content = new StringContent($$"""{ "message": "{{message}}" }""", Encoding.UTF8, "application/json"),
+            Headers =
+            {
+                { "X-RateLimit-Limit", "60" },
+                { "X-RateLimit-Remaining", "0" },
+                { "X-RateLimit-Reset", "1798761600" } // 2027-01-01T00:00:00Z
+            }
+        };
+        http.Json(GITCODE_LIST, GITCODE_JSON);
+        (HttpClient client, IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+
+        IReadOnlyList<Release> releases = await MirroredReleaseSource
+                                               .For(client, githubClient, downloadClient, LauncherInfo.DefaultChannel, logger: this.logger)
+                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
+        Assert.Contains(this.logger.Collector.GetSnapshot(), record => record.Message.Contains(logged, StringComparison.Ordinal));
     }
 
     [Fact]
