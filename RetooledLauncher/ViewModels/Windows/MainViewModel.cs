@@ -14,6 +14,7 @@ using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Installs;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
+using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Utils;
@@ -35,6 +36,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly ILoggerFactory loggerFactory;
     private readonly IGitHubClient githubClient;
     private readonly IGitHubDownloadClient downloadClient;
+    private readonly IGitCodeClient gitcodeClient;
 
     // a short connect timeout, so an unreachable GitHub turns to the mirror quickly
     private readonly HttpClient http;
@@ -46,7 +48,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? releaseRefresh;
 
     public MainViewModel(LauncherSettings settings, ILoggerFactory loggerFactory, IDialogService dialogService, ILauncherService launcherService,
-                         IGitHubClient githubClient, IGitHubDownloadClient downloadClient, ILogBuffer logBuffer, HttpClient http)
+                         IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient, ILogBuffer logBuffer, HttpClient http)
     {
         this.settings = settings;
         this.loggerFactory = loggerFactory;
@@ -55,6 +57,7 @@ public sealed partial class MainViewModel : ViewModelBase
         this.launcherService = launcherService;
         this.githubClient = githubClient;
         this.downloadClient = downloadClient;
+        this.gitcodeClient = gitcodeClient;
         this.LogBuffer = logBuffer.LogBuffer;
         this.http = http;
 
@@ -679,7 +682,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
     }
 
-    private IReleaseSource Source() => MirroredReleaseSource.For(this.http, this.githubClient, this.downloadClient, this.Channel, this.settings.PreferredMirror, this.Logger);
+    private IReleaseSource Source() => MirroredReleaseSource.For(this.githubClient, this.downloadClient, this.gitcodeClient, this.Channel, this.settings.PreferredMirror, this.Logger);
 
     private void Inspect()
     {

@@ -5,7 +5,7 @@ namespace KSP.Retooled.Launcher.Releases.GitCode.Models;
 [PublicAPI]
 public sealed class GitCodeRelease
 {
-    public string? TagName { get; init; }
+    public required string TagName { get; init; }
 
     public string? TargetComittish { get; init; }
 
@@ -17,7 +17,7 @@ public sealed class GitCodeRelease
 
     public GitCodeAuthor? Author { get; init; }
 
-    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
 
     public GitCodeReleaseAsset[] Assets { get; init; } = [];
 

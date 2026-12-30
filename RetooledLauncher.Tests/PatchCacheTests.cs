@@ -3,6 +3,7 @@ using KSP.Retooled.Launcher.Common;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
+using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
@@ -38,8 +39,6 @@ public sealed class PatchCacheTests : IDisposable
                                                                                    [
                                                                                        new ReleaseAsset("retooled-linux.rtpatch",
                                                                                                         bytes.Length,
-                                                                                                        $"https://dl/{tag}",
-                                                                                                        $"https://api/{tag}",
                                                                                                         digest ? Convert.ToHexStringLower(SHA256.HashData(bytes)) : null,
                                                                                                         tag.GetHashCode())
                                                                                    ]);
@@ -104,9 +103,9 @@ public sealed class PatchCacheTests : IDisposable
 
         HttpClient client = new(http);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
+        IGitCodeClient gitcodeClient = RestService.ForGenerated<IGitCodeClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.gitcode.com/api/v5") });
 
-        PatchCache cache = new(client,
-                               MirroredReleaseSource.For(client, githubClient, downloadClient, LauncherInfo.DefaultChannel), this.root);
+        PatchCache cache = new(client, MirroredReleaseSource.For(githubClient, downloadClient, gitcodeClient, LauncherInfo.DefaultChannel), this.root);
 
         Release release = new("v1",
                               string.Empty,
@@ -117,8 +116,6 @@ public sealed class PatchCacheTests : IDisposable
                               [
                                   new ReleaseAsset("retooled-linux.rtpatch",
                                                    bytes.Length,
-                                                   "https://github.com/KSP1Retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                                                   $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{"v1".GetHashCode()}",
                                                    Convert.ToHexStringLower(SHA256.HashData(bytes)))
                               ]) { Channel = LauncherInfo.DefaultChannel };
 

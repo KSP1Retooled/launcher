@@ -11,9 +11,11 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 [PublicAPI]
 public interface IGitCodeClient
 {
+    HttpClient Client { get; }
+
     [Get("/repos/{owner}/{repo}/releases"), Headers("Accept: application/json")]
-    Task<ImmutableArray<GitCodeRelease>> GetReleases(string owner, string repo, int page = 1, [AliasAs("per_page")] int perPage = 20, CancellationToken token = default);
+    Task<IApiResponse<ImmutableArray<GitCodeRelease>>> GetReleasesAsync(string owner, string repo, int page = 1, [AliasAs("per_page")] int perPage = 20, CancellationToken token = default);
 
     [Get("/repos/{owner}/{repo}/releases/{tag}/attach_files/{fileName}/download"), Headers("Accept: application/octet-stream")]
-    Task<HttpRequestMessage> DownloadAsset(string owner, string repo, string tag, string fileName, CancellationToken token = default);
+    Task<HttpRequestMessage> DownloadAssetAsync(string owner, string repo, string tag, string fileName, CancellationToken token = default);
 }

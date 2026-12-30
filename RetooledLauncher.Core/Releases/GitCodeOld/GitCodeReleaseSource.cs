@@ -60,19 +60,13 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
 
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        yield return Request(asset.DownloadUrl, "application/octet-stream");
+        yield break;
     }
 
     /// <summary>
     /// Where GitCode serves the file <paramref name="name"/> of the release tagged <paramref name="tag"/>.
     /// </summary>
     public string DownloadUrl(string tag, string name) => $"https://gitcode.com/{this.Repository}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
-
-    /// <summary>
-    /// Whether <paramref name="asset"/> was listed by GitCode rather than GitHub.
-    /// </summary>
-    public static bool IsGitCodeAsset(ReleaseAsset asset) => Uri.TryCreate(asset.DownloadUrl, UriKind.Absolute, out Uri? uri)
-                                                          && (uri.Host is "gitcode.com" || uri.Host.EndsWith(".gitcode.com", StringComparison.Ordinal));
 
     private static HttpRequestMessage Request(string url, string accept)
     {
@@ -94,8 +88,6 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
                                                           .Where(a => a.Type is "attach")
                                                           .Select(a => new ReleaseAsset(a.Name,
                                                                                         a.Size ?? 0,
-                                                                                        a.BrowserDownloadUrl,
-                                                                                        a.BrowserDownloadUrl,
                                                                                         a.Digest))
                                                      ]);
 }

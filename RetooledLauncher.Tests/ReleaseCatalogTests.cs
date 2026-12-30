@@ -24,11 +24,7 @@ public sealed class ReleaseCatalogTests
                            [
                                ..(platforms.Length is 0
                                       ? [..Platform.All]
-                                      : platforms).Select(p => new ReleaseAsset(Release.PatchName(p),
-                                                                                10,
-                                                                                $"https://example/{tag}/{p}",
-                                                                                $"https://api/{tag}/{p}",
-                                                                                null))
+                                      : platforms).Select(p => new ReleaseAsset(Release.PatchName(p), 10, null))
                            ]);
     }
 
