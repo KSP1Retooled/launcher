@@ -59,7 +59,7 @@ public sealed class GitHubReleaseSourceTests
     [Fact]
     public void AReleaseWithoutDebugPatchesCannotBeInstalledFromTheDEBUG_CHANNEL()
     {
-        ReleaseAsset asset = new(Release.PatchName(Platform.WINDOWS), 1, "a", "a", null);
+        ReleaseAsset asset = new(Release.PatchName(Platform.WINDOWS), 1, null);
         Release release = new("v1.0.0", string.Empty, false, default, string.Empty, string.Empty, [asset]);
 
         Assert.Same(asset, (release with { Channel = TestChannel }).PatchFor(Platform.WINDOWS));

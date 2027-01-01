@@ -74,19 +74,19 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
 
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        bool fromGitCode = GitCodeReleaseSource.IsGitCodeAsset(asset);
+        bool fromGitCode = asset.Mirror is ReleaseMirror.GITCODE;
         IEnumerable<HttpRequestMessage> onGitHub = github.AssetRequests(release, asset);
 
         IEnumerable<HttpRequestMessage> onGitCode = fromGitCode
                                                         ? gitcode.AssetRequests(release, asset)
-                                                        : Copy(gitcode, gitcode.DownloadUrl(release.Tag, asset.Name));
+                                                        : Copy(gitcode);
 
         return this.GitCodeFirst
                    ? onGitCode.Concat(Fallback(onGitHub))
                    : onGitHub.Concat(Fallback(onGitCode));
 
         // built lazily, so that the second host is only named once the first has failed
-        IEnumerable<HttpRequestMessage> Copy(IReleaseSource host, string url) => host.AssetRequests(release, asset with { DownloadUrl = url, ApiUrl = url });
+        IEnumerable<HttpRequestMessage> Copy(IReleaseSource host) => host.AssetRequests(release, asset);
 
         IEnumerable<HttpRequestMessage> Fallback(IEnumerable<HttpRequestMessage> requests)
         {
@@ -102,9 +102,9 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
     /// The source for <paramref name="channel"/>: a mirrored one when its repository has a GitCode copy, otherwise
     /// GitHub alone.
     /// </summary>
-    public static IReleaseSource For(HttpClient http,
-                                     IGitHubClient githubClient,
+    public static IReleaseSource For(IGitHubClient githubClient,
                                      IGitHubDownloadClient downloadClient,
+                                     IGitCodeClient gitcodeClient,
                                      ReleaseChannel channel,
                                      ReleaseMirror preferred = ReleaseMirror.GITHUB,
                                      ILogger? logger = null)
@@ -112,7 +112,7 @@ public sealed class MirroredReleaseSource(GitHubReleaseSource github,
         GitHubReleaseSource github = new(githubClient, downloadClient, channel);
         return channel.Mirror is not null
                    ? new MirroredReleaseSource(github,
-                                               new GitCodeReleaseSource(http, channel),
+                                               new GitCodeReleaseSource(gitcodeClient, channel),
                                                preferred,
                                                logger)
                    : github;

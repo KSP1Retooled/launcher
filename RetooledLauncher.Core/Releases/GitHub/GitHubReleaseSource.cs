@@ -84,7 +84,7 @@ public sealed class GitHubReleaseSource(IGitHubClient client, IGitHubDownloadCli
             if (githubRelease.Draft) continue;
 
             ReleaseAsset[] assets = githubRelease.Assets is not null
-                                        ? [..githubRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.BrowserDownloadUrl!, a.Url!, a.Digest, a.Id))]
+                                        ? [..githubRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id))]
                                         : [];
             Release release = new(githubRelease.TagName!,
                                   githubRelease.Name ?? string.Empty,

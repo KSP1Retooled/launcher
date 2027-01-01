@@ -1,7 +1,8 @@
-using System.Net.Http.Headers;
-using System.Text.Json;
+using System.Collections.Immutable;
 using KSP.Retooled.Launcher.Common.Exceptions;
-using KSP.Retooled.Launcher.Utils;
+using KSP.Retooled.Launcher.Releases.GitCode.Models;
+using KSP.Retooled.Launcher.Settings;
+using Refit;
 
 namespace KSP.Retooled.Launcher.Releases.GitCode;
 
@@ -11,15 +12,18 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 /// a patch installed from either is the same release to the launcher.
 /// </summary>
 /// <param name="mirroredChannel">The GitHub release channel this GitCode release source is mirroring</param>
-public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirroredChannel) : IReleaseSource
+public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseChannel mirroredChannel) : IReleaseSource
 {
-    private const int MAX_PAGES = 2;
+    private const int MAX_PAGES = 10;
+    private const int PER_PAGE = 100;
 
     private ReleaseChannel MirroredChannel { get; } = mirroredChannel;
 
     private ReleaseChannel Channel { get; } = mirroredChannel.Mirror ?? throw new InvalidOperationException("GitCode release source requires a valid mirror channel");
 
     public string Repository { get; } = mirroredChannel.Mirror.Repository;
+
+    private IGitCodeClient GitCodeClient { get; } = gitcodeClient;
 
     public async Task<IReadOnlyList<Release>> GetReleasesAsync(CancellationToken cancellation = default)
     {
@@ -28,74 +32,74 @@ public sealed class GitCodeReleaseSource(HttpClient http, ReleaseChannel mirrore
             throw new LauncherException($"'{this.Channel}' is not a GitCode repository (owner/name)");
         }
 
-        List<Release> releases = [];
-        int pages = 1;
-        for (int page = 1; page <= pages && page <= MAX_PAGES; page++)
+        int totalPages = 0;
+        PagedEnumerable<IApiResponse<ImmutableArray<GitCodeRelease>>, GitCodeRelease> pagedReleases = PagedEnumerable.Create((int?)1,
+            (page, token) => this.GitCodeClient.GetReleasesAsync(this.Channel.Owner, this.Channel.Name, page!.Value, PER_PAGE, token),
+            response => response.Content,
+            (response, currentPage) =>
+            {
+                if (totalPages is 0)
+                {
+                    totalPages = response.Headers?.TryGetValues("total_page", out IEnumerable<string>? values) is true
+                              && int.TryParse(values.FirstOrDefault(), out int parsedTotalPages)
+                                     ? parsedTotalPages
+                                     : 1;
+                }
+
+                return PageContinuation.To(currentPage < totalPages ? currentPage + 1 : null);
+            });
+
+        try
         {
-            string url = $"https://api.gitcode.com/api/v5/repos/{this.Repository}/releases?per_page=100&page={page}";
-            using HttpRequestMessage request = Request(url, "application/json");
-            using HttpResponseMessage response = await http.SendAsync(request, cancellation).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            List<Release> releases = new(PER_PAGE);
+            await foreach (GitCodeRelease gitcodeRelease in pagedReleases.WithMaxPages(MAX_PAGES)
+                                                                  .WithCancellation(cancellation)
+                                                                  .ConfigureAwait(false))
             {
-                throw new LauncherException($"GitCode answered {(int)response.StatusCode} {response.ReasonPhrase} for {this.Repository}'s releases");
+                releases.Add(ConvertToLauncherRelease(gitcodeRelease));
             }
 
-            await using Stream body = await response
-                                           .Content.ReadAsStreamAsync(cancellation)
-                                           .ConfigureAwait(false);
-
-            List<GitCodeRelease> items = await JsonSerializer.DeserializeAsync(body, GitCodeJsonContext.Default.ListGitCodeRelease, cancellation)
-                                                             .ConfigureAwait(false) ?? [];
-
-            releases.AddRange(items.Select(r => Convert(r) with { Channel = this.MirroredChannel }));
-            if (response.Headers.TryGetValues("total_page", out IEnumerable<string>? values)
-             && int.TryParse(values.FirstOrDefault(), out int total))
-            {
-                pages = total;
-            }
+            return releases;
+        }
+        catch (ApiException e)
+        {
+            throw new LauncherException($"GitCode returned HTTP {(int)e.StatusCode} for {this.Channel.Repository}: {e.Message}", e);
         }
 
-        return releases;
     }
 
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
     {
-        yield return Request(asset.DownloadUrl, "application/octet-stream");
+        // TODO csavard: rework the entire download pipeline so that we don't need to do this
+        HttpRequestMessage request = this.GitCodeClient.DownloadAssetAsync(this.Channel.Owner, this.Channel.Name, release.Tag, asset.Name).GetAwaiter().GetResult();
+        request.RequestUri = new Uri(this.GitCodeClient.Client.BaseAddress!, request.RequestUri!);
+        yield return request;
     }
 
     /// <summary>
-    /// Where GitCode serves the file <paramref name="name"/> of the release tagged <paramref name="tag"/>.
+    /// Converts a <see cref="GitCodeRelease"/> into a <see cref="Release"/>
     /// </summary>
-    public string DownloadUrl(string tag, string name) => $"https://gitcode.com/{this.Repository}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
-
-    /// <summary>
-    /// Whether <paramref name="asset"/> was listed by GitCode rather than GitHub.
-    /// </summary>
-    public static bool IsGitCodeAsset(ReleaseAsset asset) => Uri.TryCreate(asset.DownloadUrl, UriKind.Absolute, out Uri? uri)
-                                                          && (uri.Host is "gitcode.com" || uri.Host.EndsWith(".gitcode.com", StringComparison.Ordinal));
-
-    private static HttpRequestMessage Request(string url, string accept)
+    /// <param name="gitcodeRelease">Release to convert</param>
+    /// <returns>A new list containing the converted releases</returns>
+    private Release ConvertToLauncherRelease(GitCodeRelease gitcodeRelease)
     {
-        HttpRequestMessage request = new(HttpMethod.Get, url);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue(LauncherInfo.USER_AGENT, LauncherInfo.Version));
-        return request;
-    }
+        ReleaseAsset[] assets =
+        [
+            ..gitcodeRelease.Assets
+                            .Where(a => a.Type is "attach")
+                            .Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id, ReleaseMirror.GITCODE))
+        ];
+        Release release = new(gitcodeRelease.TagName,
+                              gitcodeRelease.Name ?? string.Empty,
+                              gitcodeRelease.Prerelease,
+                              gitcodeRelease.CreatedAt ?? DateTimeOffset.MinValue,
+                              gitcodeRelease.Body ?? string.Empty,
+                              $"https://gitcode.com/{this.Repository}/releases/{Uri.EscapeDataString(gitcodeRelease.TagName)}",
+                              assets)
+        {
+            Channel = this.MirroredChannel
+        };
 
-    private Release Convert(GitCodeRelease r) => new(r.TagName,
-                                                     r.Name ?? string.Empty,
-                                                     r.Prerelease,
-                                                     r.CreatedAt ?? DateTimeOffset.MinValue,
-                                                     r.Body ?? string.Empty,
-                                                     $"https://gitcode.com/{this.Repository}/releases/{Uri.EscapeDataString(r.TagName)}",
-                                                     [
-                                                         ..(r.Assets ?? [])
-                                                           // the rest are archives of the source that GitCode adds to every release
-                                                          .Where(a => a.Type is "attach")
-                                                          .Select(a => new ReleaseAsset(a.Name,
-                                                                                        a.Size ?? 0,
-                                                                                        a.BrowserDownloadUrl,
-                                                                                        a.BrowserDownloadUrl,
-                                                                                        a.Digest))
-                                                     ]);
+        return release;
+    }
 }

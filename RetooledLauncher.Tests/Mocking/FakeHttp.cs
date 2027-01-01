@@ -15,9 +15,11 @@ internal sealed class FakeHttp : HttpMessageHandler
                                                            CancellationToken cancellationToken)
     {
         this.requests.Add(request);
-        return Task.FromResult(this.routes.TryGetValue(request.RequestUri!.ToString(), out Func<HttpResponseMessage>? route)
-                                   ? route()
-                                   : new HttpResponseMessage(HttpStatusCode.NotFound));
+        HttpResponseMessage response = this.routes.TryGetValue(request.RequestUri!.ToString(), out Func<HttpResponseMessage>? route)
+                                           ? route()
+                                           : new HttpResponseMessage(HttpStatusCode.NotFound);
+        response.RequestMessage = request;
+        return Task.FromResult(response);
     }
 
     public void Json(string url, string json, string? next = null) => this.routes[url] = () =>
