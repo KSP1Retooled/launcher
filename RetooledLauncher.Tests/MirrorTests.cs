@@ -3,6 +3,7 @@ using System.Text;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitCode;
+using KSP.Retooled.Launcher.Releases.GitCode.Models;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Settings;
 using KSP.Retooled.Launcher.Tests.Mocking;
@@ -20,18 +21,35 @@ namespace KSP.Retooled.Launcher.Tests;
 public sealed class MirrorTests
 {
     private static readonly string GitHubList = $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases?per_page=100";
-    private const string GITCODE_LIST = "https://api.gitcode.com/api/v5/repos/ksp1retooled/retooled/releases?per_page=100&page=1";
+    private static readonly string GitCodeList = $"https://api.gitcode.com/api/v5/repos/{LauncherInfo.DefaultChannel.Mirror!.Repository}/releases?page=1&per_page=100";
 
-    private const string GITCODE_JSON = """
-                                         [ { "tag_name": "1.13.0-rc6", "name": "RC 6", "prerelease": true, "body": "notes",
-                                             "created_at": "2026-11-11T19:02:45+08:00", "release_status": "pre",
-                                             "assets": [
-                                               { "browser_download_url": "https://raw.gitcode.com/ksp1retooled/retooled/archive/refs/heads/1.13.0-rc6.zip",
-                                                 "name": "1.13.0-rc6.zip", "type": "source" },
-                                               { "browser_download_url": "https://gitcode.com/ksp1retooled/retooled/releases/download/1.13.0-rc6/retooled-windows.rtpatch",
-                                                 "name": "retooled-windows.rtpatch", "type": "attach", "id": 1, "size": 3, "digest": "sha256:ABC" }
-                                             ] } ]
-                                         """;
+    private const string GITCODE_JSON =
+    """
+    [
+      {
+        "tag_name": "1.13.0-rc6",
+        "name": "RC 6",
+        "prerelease": true,
+        "body": "notes",
+        "created_at": "2026-11-11T19:02:45+08:00", "release_status": "pre",
+        "assets": [
+          {
+            "browser_download_url": "https://raw.gitcode.com/ksp1retooled/retooled/archive/refs/heads/1.13.0-rc6.zip",
+            "name": "1.13.0-rc6.zip",
+            "type": "source"
+          },
+          {
+            "browser_download_url": "https://gitcode.com/ksp1retooled/retooled/releases/download/1.13.0-rc6/retooled-windows.rtpatch",
+            "name": "retooled-windows.rtpatch",
+            "type": "attach",
+            "id": 1,
+            "size": 3,
+            "digest": "sha256:ABC"
+          }
+        ]
+      }
+    ]
+    """;
 
     private static readonly ReleaseChannel TestChannel = new("o", "r");
 
@@ -45,9 +63,11 @@ public sealed class MirrorTests
         ProductHeaderValue header = new(LauncherInfo.USER_AGENT, LauncherInfo.Version);
         IConnection connection = new Connection(header, new HttpClientAdapter(() => http));
         IGitHubClient githubClient = new GitHubClient(connection);
-
         IGitHubDownloadClient downloadClient = RestService.ForGenerated<IGitHubDownloadClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.github.com") });
-        IGitCodeClient gitcodeClient = RestService.ForGenerated<IGitCodeClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.gitcode.com/api/v5") });
+
+        HttpClient gitcodeHttpClient = new(http) { BaseAddress = new Uri("https://api.gitcode.com/api/v5") };
+        RefitSettings gitcodeRefitSettings = new() { ContentSerializer = new SystemTextJsonContentSerializer(GitCodeJsonContext.Default.Options) };
+        IGitCodeClient gitcodeClient = RestService.ForGenerated<IGitCodeClient>(gitcodeHttpClient, gitcodeRefitSettings);
 
         return (githubClient, downloadClient, gitcodeClient);
     }
@@ -75,7 +95,7 @@ public sealed class MirrorTests
     public async Task ReadsGitCodeReleasesAsTheChannelTheyMirror()
     {
         FakeHttp http = new();
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
 
         (_, _, IGitCodeClient gitcodeClient) = FromHttp(http);
         Release release = Assert.Single(await new GitCodeReleaseSource(gitcodeClient, LauncherInfo.DebugChannel).GetReleasesAsync(TestContext.Current.CancellationToken));
@@ -94,7 +114,7 @@ public sealed class MirrorTests
     {
         FakeHttp http = new();
         http.Json(GitHubList, """[ { "tag_name": "v1", "assets": [] } ]""");
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
@@ -110,7 +130,7 @@ public sealed class MirrorTests
     {
         FakeHttp http = new();
         http.routes[GitHubList] = () => throw new HttpRequestException("no route to host");
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
@@ -148,12 +168,11 @@ public sealed class MirrorTests
                 { "X-RateLimit-Reset", "1798761600" } // 2027-01-01T00:00:00Z
             }
         };
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient) = FromHttp(http);
 
-        IReadOnlyList<Release> releases = await MirroredReleaseSource
-                                               .For(githubClient, downloadClient, gitcodeClient, LauncherInfo.DefaultChannel, logger: this.logger)
-                                               .GetReleasesAsync(TestContext.Current.CancellationToken);
+        IReadOnlyList<Release> releases = await MirroredReleaseSource.For(githubClient, downloadClient, gitcodeClient, LauncherInfo.DefaultChannel, logger: this.logger)
+                                                                     .GetReleasesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["1.13.0-rc6"], releases.Select(r => r.Tag));
         Assert.Contains(this.logger.Collector.GetSnapshot(), record => record.Message.Contains(logged, StringComparison.Ordinal));
@@ -180,7 +199,7 @@ public sealed class MirrorTests
     {
         FakeHttp http = new();
         http.Json(GitHubList, """[ { "tag_name": "v1", "assets": [] } ]""");
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient) = FromHttp(http);
 
         IReadOnlyList<Release> releases = await MirroredReleaseSource
@@ -217,8 +236,8 @@ public sealed class MirrorTests
         ReleaseAsset asset = new("retooled-linux.rtpatch", 1, null, 123L);
         Release release = new("v1", string.Empty, false, default, string.Empty, string.Empty, [asset]);
 
-        Assert.Equal(["https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch",
-                     $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{asset.ID}"],
+        Assert.Equal([$"https://api.gitcode.com/api/v5/repos/{LauncherInfo.DefaultChannel.Mirror!.Owner}/{LauncherInfo.DefaultChannel.Mirror!.Name}/releases/{release.Tag}/attach_files/{asset.Name}/download",
+                      $"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{asset.ID}"],
                      source.AssetRequests(release, asset).Select(r => r.RequestUri!.ToString()));
     }
 
@@ -234,7 +253,7 @@ public sealed class MirrorTests
             throw new TaskCanceledException();
         };
 
-        http.Json(GITCODE_LIST, GITCODE_JSON);
+        http.Json(GitCodeList, GITCODE_JSON);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient, IGitCodeClient gitcodeClient) = FromHttp(http);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MirroredReleaseSource.For(githubClient, downloadClient, gitcodeClient, LauncherInfo.DefaultChannel)

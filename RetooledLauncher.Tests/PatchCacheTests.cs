@@ -4,6 +4,7 @@ using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Patches;
 using KSP.Retooled.Launcher.Releases;
 using KSP.Retooled.Launcher.Releases.GitCode;
+using KSP.Retooled.Launcher.Releases.GitCode.Models;
 using KSP.Retooled.Launcher.Releases.GitHub;
 using KSP.Retooled.Launcher.Tests.Mocking;
 using KSP.Retooled.Launcher.Utils;
@@ -94,27 +95,31 @@ public sealed class PatchCacheTests : IDisposable
     [Fact]
     public async Task DownloadsFromTheMirrorWhenGitHubFails()
     {
+        const string TAG = "v1";
+        const string FILE_NAME = "retooled-linux.rtpatch";
         byte[] bytes = [1, 2, 3];
         FakeHttp http = new();
-        http.routes[$"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{"v1".GetHashCode()}"] =
+        http.routes[$"https://api.github.com/repos/{LauncherInfo.DefaultChannel.Repository}/releases/assets/{TAG.GetHashCode()}"] =
             () => throw new HttpRequestException("connection reset");
 
-        http.Bytes("https://gitcode.com/ksp1retooled/retooled/releases/download/v1/retooled-linux.rtpatch", bytes);
+        http.Bytes($"https://api.gitcode.com/api/v5/repos/{LauncherInfo.DefaultChannel.Mirror!.Repository}/releases/{TAG}/attach_files/{FILE_NAME}/download", bytes);
 
         HttpClient client = new(http);
         (IGitHubClient githubClient, IGitHubDownloadClient downloadClient) = FromHttp(http);
-        IGitCodeClient gitcodeClient = RestService.ForGenerated<IGitCodeClient>(new HttpClient(http) { BaseAddress = new Uri("https://api.gitcode.com/api/v5") });
+        HttpClient gitcodeHttpClient = new(http) { BaseAddress = new Uri("https://api.gitcode.com/api/v5") };
+        RefitSettings gitcodeRefitSettings = new() { ContentSerializer = new SystemTextJsonContentSerializer(GitCodeJsonContext.Default.Options) };
+        IGitCodeClient gitcodeClient = RestService.ForGenerated<IGitCodeClient>(gitcodeHttpClient, gitcodeRefitSettings);
 
         PatchCache cache = new(client, MirroredReleaseSource.For(githubClient, downloadClient, gitcodeClient, LauncherInfo.DefaultChannel), this.root);
 
-        Release release = new("v1",
+        Release release = new(TAG,
                               string.Empty,
                               false,
                               DateTimeOffset.UnixEpoch,
                               string.Empty,
                               string.Empty,
                               [
-                                  new ReleaseAsset("retooled-linux.rtpatch",
+                                  new ReleaseAsset(FILE_NAME,
                                                    bytes.Length,
                                                    Convert.ToHexStringLower(SHA256.HashData(bytes)))
                               ]) { Channel = LauncherInfo.DefaultChannel };

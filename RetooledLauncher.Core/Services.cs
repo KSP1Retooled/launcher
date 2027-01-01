@@ -1,5 +1,4 @@
 ﻿using System.Net.Http.Headers;
-using System.Text.Json;
 using KSP.Retooled.Launcher.Releases.GitCode;
 using KSP.Retooled.Launcher.Releases.GitCode.Models;
 using KSP.Retooled.Launcher.Releases.GitHub;
@@ -85,15 +84,7 @@ public static class Services
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });
 
             // Create refit client
-            RefitSettings refitSettings = new()
-            {
-                ContentSerializer = new SystemTextJsonContentSerializer(new JsonSerializerOptions
-                {
-                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-                    TypeInfoResolver     = GitCodeJsonContext.Default
-                })
-            };
-
+            RefitSettings refitSettings = new() { ContentSerializer = new SystemTextJsonContentSerializer(GitCodeJsonContext.Default.Options) };
             return serviceCollection.AddRefitGeneratedClient<IGitCodeClient>(refitSettings, GITCODE_CLIENT_NAME)
                                     .Services;
         }

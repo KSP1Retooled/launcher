@@ -5,7 +5,7 @@ namespace KSP.Retooled.Launcher.Releases.GitCode.Models;
 [PublicAPI]
 public sealed class GitCodeRelease
 {
-    public required string TagName { get; init; }
+    public string TagName { get; init; } = string.Empty;
 
     public string? TargetComittish { get; init; }
 

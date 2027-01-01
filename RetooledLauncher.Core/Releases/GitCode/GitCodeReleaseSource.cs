@@ -1,9 +1,7 @@
 using System.Collections.Immutable;
-using System.Net.Http.Headers;
 using KSP.Retooled.Launcher.Common.Exceptions;
 using KSP.Retooled.Launcher.Releases.GitCode.Models;
 using KSP.Retooled.Launcher.Settings;
-using KSP.Retooled.Launcher.Utils;
 using Refit;
 
 namespace KSP.Retooled.Launcher.Releases.GitCode;
@@ -34,9 +32,9 @@ public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseCh
             throw new LauncherException($"'{this.Channel}' is not a GitCode repository (owner/name)");
         }
 
-        List<Release> releases = [];
+        List<Release> releases = new(PER_PAGE);
         bool totalFetched = false;
-        int pageLimit = MAX_PAGES;
+        int pageLimit = 1;
         for (int page = 1; page <= pageLimit; page++)
         {
             IApiResponse<ImmutableArray<GitCodeRelease>> response = await this.GitCodeClient.GetReleasesAsync(this.Channel.Owner, this.Channel.Name, page, PER_PAGE, cancellation).ConfigureAwait(false);
@@ -46,10 +44,10 @@ public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseCh
             }
 
             releases.AddRange(ConvertToLauncherRelease(response.Content));
-            if (!totalFetched && response.Headers.TryGetValues("total_page", out IEnumerable<string>? values) && int.TryParse(values.FirstOrDefault(), out int total))
+            if (!totalFetched && response.Headers.TryGetValues("total_page", out IEnumerable<string>? values) && int.TryParse(values.FirstOrDefault(), out int totalPages))
             {
                 totalFetched = true;
-                pageLimit = Math.Min(pageLimit, total);
+                pageLimit = Math.Min(totalPages, MAX_PAGES);
             }
         }
 
@@ -69,11 +67,16 @@ public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseCh
     /// </summary>
     /// <param name="gitcodeReleases">Releases to convert</param>
     /// <returns>A new list containing the converted releases</returns>
-    private IEnumerable<Release> ConvertToLauncherRelease(ImmutableArray<GitCodeRelease> gitcodeReleases)
+    private IEnumerable<Release> ConvertToLauncherRelease(IReadOnlyList<GitCodeRelease> gitcodeReleases)
     {
         foreach (GitCodeRelease gitcodeRelease in gitcodeReleases)
         {
-            ReleaseAsset[] assets = [..gitcodeRelease.Assets.Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id, ReleaseMirror.GITCODE))];
+            ReleaseAsset[] assets =
+            [
+                ..gitcodeRelease.Assets
+                                .Where(a => a.Type is "attach")
+                                .Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id, ReleaseMirror.GITCODE))
+            ];
             Release release = new(gitcodeRelease.TagName,
                                   gitcodeRelease.Name ?? string.Empty,
                                   gitcodeRelease.Prerelease,
