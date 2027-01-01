@@ -32,26 +32,40 @@ public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseCh
             throw new LauncherException($"'{this.Channel}' is not a GitCode repository (owner/name)");
         }
 
-        List<Release> releases = new(PER_PAGE);
-        bool totalFetched = false;
-        int pageLimit = 1;
-        for (int page = 1; page <= pageLimit; page++)
-        {
-            IApiResponse<ImmutableArray<GitCodeRelease>> response = await this.GitCodeClient.GetReleasesAsync(this.Channel.Owner, this.Channel.Name, page, PER_PAGE, cancellation).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+        int totalPages = 0;
+        PagedEnumerable<IApiResponse<ImmutableArray<GitCodeRelease>>, GitCodeRelease> pagedReleases = PagedEnumerable.Create((int?)1,
+            (page, token) => this.GitCodeClient.GetReleasesAsync(this.Channel.Owner, this.Channel.Name, page!.Value, PER_PAGE, token),
+            response => response.Content,
+            (response, currentPage) =>
             {
-                throw new LauncherException($"GitCode answered {response.StatusCode} {response.ReasonPhrase} for {this.Repository}'s releases");
+                if (totalPages is 0)
+                {
+                    totalPages = response.Headers?.TryGetValues("total_page", out IEnumerable<string>? values) is true
+                              && int.TryParse(values.FirstOrDefault(), out int parsedTotalPages)
+                                     ? parsedTotalPages
+                                     : 1;
+                }
+
+                return PageContinuation.To(currentPage < totalPages ? currentPage + 1 : null);
+            });
+
+        try
+        {
+            List<Release> releases = new(PER_PAGE);
+            await foreach (GitCodeRelease gitcodeRelease in pagedReleases.WithMaxPages(MAX_PAGES)
+                                                                  .WithCancellation(cancellation)
+                                                                  .ConfigureAwait(false))
+            {
+                releases.Add(ConvertToLauncherRelease(gitcodeRelease));
             }
 
-            releases.AddRange(ConvertToLauncherRelease(response.Content));
-            if (!totalFetched && response.Headers.TryGetValues("total_page", out IEnumerable<string>? values) && int.TryParse(values.FirstOrDefault(), out int totalPages))
-            {
-                totalFetched = true;
-                pageLimit = Math.Min(totalPages, MAX_PAGES);
-            }
+            return releases;
+        }
+        catch (ApiException e)
+        {
+            throw new LauncherException($"GitCode returned HTTP {(int)e.StatusCode} for {this.Channel.Repository}: {e.Message}", e);
         }
 
-        return releases;
     }
 
     public IEnumerable<HttpRequestMessage> AssetRequests(Release release, ReleaseAsset asset)
@@ -63,32 +77,29 @@ public sealed class GitCodeReleaseSource(IGitCodeClient gitcodeClient, ReleaseCh
     }
 
     /// <summary>
-    /// Converts a list of <see cref="GitCodeRelease"/> into a list of <see cref="Release"/>
+    /// Converts a <see cref="GitCodeRelease"/> into a <see cref="Release"/>
     /// </summary>
-    /// <param name="gitcodeReleases">Releases to convert</param>
+    /// <param name="gitcodeRelease">Release to convert</param>
     /// <returns>A new list containing the converted releases</returns>
-    private IEnumerable<Release> ConvertToLauncherRelease(IReadOnlyList<GitCodeRelease> gitcodeReleases)
+    private Release ConvertToLauncherRelease(GitCodeRelease gitcodeRelease)
     {
-        foreach (GitCodeRelease gitcodeRelease in gitcodeReleases)
+        ReleaseAsset[] assets =
+        [
+            ..gitcodeRelease.Assets
+                            .Where(a => a.Type is "attach")
+                            .Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id, ReleaseMirror.GITCODE))
+        ];
+        Release release = new(gitcodeRelease.TagName,
+                              gitcodeRelease.Name ?? string.Empty,
+                              gitcodeRelease.Prerelease,
+                              gitcodeRelease.CreatedAt ?? DateTimeOffset.MinValue,
+                              gitcodeRelease.Body ?? string.Empty,
+                              $"https://gitcode.com/{this.Repository}/releases/{Uri.EscapeDataString(gitcodeRelease.TagName)}",
+                              assets)
         {
-            ReleaseAsset[] assets =
-            [
-                ..gitcodeRelease.Assets
-                                .Where(a => a.Type is "attach")
-                                .Select(a => new ReleaseAsset(a.Name!, a.Size, a.Digest, a.Id, ReleaseMirror.GITCODE))
-            ];
-            Release release = new(gitcodeRelease.TagName,
-                                  gitcodeRelease.Name ?? string.Empty,
-                                  gitcodeRelease.Prerelease,
-                                  gitcodeRelease.CreatedAt ?? DateTimeOffset.MinValue,
-                                  gitcodeRelease.Body ?? string.Empty,
-                                  $"https://gitcode.com/{this.Repository}/releases/{Uri.EscapeDataString(gitcodeRelease.TagName)}",
-                                  assets)
-            {
-                Channel = this.MirroredChannel
-            };
+            Channel = this.MirroredChannel
+        };
 
-            yield return release;
-        }
+        return release;
     }
 }

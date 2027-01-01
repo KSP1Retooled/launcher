@@ -11,11 +11,32 @@ namespace KSP.Retooled.Launcher.Releases.GitCode;
 [PublicAPI]
 public interface IGitCodeClient
 {
+    /// <summary>
+    /// HTTP client instance
+    /// </summary>
     HttpClient Client { get; }
 
-    [Get("/repos/{owner}/{repo}/releases"), Headers("Accept: application/json")]
-    Task<IApiResponse<ImmutableArray<GitCodeRelease>>> GetReleasesAsync(string owner, string repo, int page = 1, [AliasAs("per_page")] int perPage = 20, CancellationToken token = default);
+    /// <summary>
+    /// Gets a releases page from GitCode
+    /// </summary>
+    /// <param name="owner">Repository owner</param>
+    /// <param name="name">Repository name</param>
+    /// <param name="page">Page number to fetch</param>
+    /// <param name="perPage">Amount to fetch per page, defaults to 20, max 100</param>
+    /// <param name="token">Cancellation token</param>
+    /// <returns>The contents of a release page</returns>
+    [Get("/repos/{owner}/{name}/releases"), Headers("Accept: application/json")]
+    Task<IApiResponse<ImmutableArray<GitCodeRelease>>> GetReleasesAsync(string owner, string name, [Query] int page = 1, [Query(Name = "per_page")] int perPage = 20, CancellationToken token = default);
 
-    [Get("/repos/{owner}/{repo}/releases/{tag}/attach_files/{fileName}/download"), Headers("Accept: application/octet-stream")]
-    Task<HttpRequestMessage> DownloadAssetAsync(string owner, string repo, string tag, string fileName, CancellationToken token = default);
+    /// <summary>
+    /// Downloads an asset from GitHub
+    /// </summary>
+    /// <param name="owner">The repository owner</param>
+    /// <param name="name">The repository name</param>
+    /// <param name="tag">The releas tag to download from</param>
+    /// <param name="fileName">The file name to download</param>
+    /// <param name="token">Cancellation token</param>
+    /// <returns>A stream which downloads the asset from GitCode</returns>
+    [Get("/repos/{owner}/{name}/releases/{tag}/attach_files/{fileName}/download"), Headers("Accept: application/octet-stream")]
+    Task<HttpRequestMessage> DownloadAssetAsync(string owner, string name, string tag, string fileName, CancellationToken token = default);
 }
